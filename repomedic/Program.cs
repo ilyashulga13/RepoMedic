@@ -21,20 +21,29 @@ namespace repomedic
 
         private static async Task<bool> FileExists(GitHubClient github, string? owner, string? repo, string? filename)
         {
-            try
+            string[] prefixes = { "", ".github/", "docs/" };
+
+            foreach (var prefix in prefixes)
             {
-                await github.Repository.Content.GetAllContents(owner, repo, filename);
-                return true;
+                string path = string.IsNullOrEmpty(prefix) ? filename : prefix + filename;
+
+                try
+                {
+                    await github.Repository.Content.GetAllContents(owner, repo, path);
+                    return true;
+                }
+                catch (NotFoundException)
+                {
+                    continue; // no file
+                }
+                catch (RateLimitExceededException)
+                {
+                    Console.WriteLine("Error: The limit of requests has expired!!!");
+                    return false;
+                }
             }
-            catch (NotFoundException)
-            {
-                return false; // no file
-            }
-            catch (RateLimitExceededException)
-            {
-                Console.WriteLine("Error: The limit of requests has expired!!!");
-                return false;
-            }
+
+            return false;
         }
 
         private static async Task<bool> HasWorkflows(GitHubClient github, string? owner, string? repo)
@@ -236,6 +245,11 @@ namespace repomedic
                     Console.WriteLine("Saturn is pretty cool. I spent like 10 minutes trying to draw these rings using just text characters.");
                     Console.WriteLine("Anyway, let's go check some repositories!\n");
                     Console.ResetColor();
+
+                    if (isPro)
+                    {
+                        return;
+                    }
                     continue;
                 }
 
@@ -392,7 +406,6 @@ namespace repomedic
 
                     // SAVE ACHIEVEMENTS
                     if (score == 100) UnlockAchievement("Perfect Health", isPro);
-                    if (isPro) UnlockAchievement("Silent Assassin", isPro);
                     if (total == 0) UnlockAchievement("Ghost Repo", isPro);
                     else if (skipReadme || skipLicence || config.SkipGitignore || config.SkipActions) UnlockAchievement("Selective Surgeon", isPro);
                 }
