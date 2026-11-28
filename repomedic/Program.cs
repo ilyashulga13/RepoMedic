@@ -19,7 +19,7 @@ namespace repomedic
     {
         private static string achievementsPath = "achievements.txt";
 
-        private static async Task<bool> FileExists(GitHubClient github, string? owner, string? repo, string? filename)
+        private static async Task<bool> FileExists(GitHubClient github, string? owner, string? repo, string filename)
         {
             string[] prefixes = { "", ".github/", "docs/" };
 
@@ -168,7 +168,7 @@ namespace repomedic
                 {
                     Console.ForegroundColor = ConsoleColor.Magenta;
                     Console.WriteLine("========================================");
-                    Console.WriteLine("         RepoMedic v1.3.0               ");
+                    Console.WriteLine("         RepoMedic v1.3.1               ");
                     Console.WriteLine("  GitHub Repository Health Checker      ");
                     Console.WriteLine("========================================\n");
                     Console.ResetColor();
@@ -228,7 +228,7 @@ namespace repomedic
                 string repo = "";
 
                 // Easter Egg
-                if (input?.ToLower() == "saturn" || input?.ToLower() == "v1.3.0")
+                if (input?.ToLower() == "saturn" || input?.ToLower() == "v1.3.1")
                 {
                     Console.ForegroundColor = ConsoleColor.DarkYellow;
                     Console.WriteLine("\n          .         .          ");
