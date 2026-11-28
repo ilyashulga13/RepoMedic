@@ -57,6 +57,11 @@ namespace repomedic
             {
                 return false;
             }
+            catch (RateLimitExceededException)
+            {
+                Console.WriteLine("Error: The limit of requests has expired!!!");
+                return false;
+            }
         }
 
         private static void PrintResult(string checkName, bool isSuccess, string tip, bool isPro)
@@ -280,6 +285,12 @@ namespace repomedic
                 if (string.IsNullOrEmpty(owner) || string.IsNullOrEmpty(repo))
                 {
                     Console.WriteLine("Error: invalid format. Please use 'owner/repo' or a valid GitHub URL.\n");
+
+                    if (isPro)
+                    {
+                        Environment.Exit(2);
+                    }
+
                     continue;
                 }
 
