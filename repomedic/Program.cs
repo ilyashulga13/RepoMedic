@@ -19,7 +19,7 @@ namespace repomedic
     {
         private static string achievementsPath = "achievements.txt";
 
-        private static async Task<bool> FileExists(GitHubClient github, string? owner, string? repo, string filename)
+        private static async Task<bool> FileExists(GitHubClient github, string owner, string repo, string filename)
         {
             string[] prefixes = { "", ".github/", "docs/" };
 
@@ -46,7 +46,7 @@ namespace repomedic
             return false;
         }
 
-        private static async Task<bool> HasWorkflows(GitHubClient github, string? owner, string? repo)
+        private static async Task<bool> HasWorkflows(GitHubClient github, string owner, string repo)
         {
             try
             {
