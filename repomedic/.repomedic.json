@@ -1,8 +1,12 @@
 ﻿{
     "SkipReadme": false,
     "SkipLicense": false,
-    "SkipGitignore": true,
-    "SkipActions": true,
+    "SkipGitignore": false,
+    "SkipActions": false,
     "SkipContributing": false,
-    "SkipDescription": false
+    "SkipDescription": false,
+    "SkipSecurity": false,
+    "SkipCodeOfConduct": false,
+    "SearchPaths": [ "", ".github", "docs" ],
+    "ConsoleColor": "Magenta"
 }

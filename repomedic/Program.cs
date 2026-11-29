@@ -13,19 +13,136 @@ namespace repomedic
         public bool SkipActions { get; set; } = false;
         public bool SkipContributing { get; set; } = false;
         public bool SkipDescription { get; set; } = false;
+        public bool SkipSecurity { get; set; } = false;
+        public bool SkipCodeOfConduct { get; set; } = false;
+        public List<string> SearchPaths { get; set; } = new List<string> { "", ".github", "docs" };
+        public string ConsoleColor { get; set; } = "Cyan";
     }
 
     internal class Program
     {
         private static string achievementsPath = "achievements.txt";
+        private static List<string> defaultPaths = new List<string> { "", ".github", "docs" };
 
-        private static async Task<bool> FileExists(GitHubClient github, string owner, string repo, string filename)
+        private static ConsoleColor themeColor = ConsoleColor.Cyan;
+
+        private static ConsoleColor GetCustomColor(RepoMedicConfig config)
         {
-            string[] prefixes = { "", ".github/", "docs/" };
-
-            foreach (var prefix in prefixes)
+            if (Enum.TryParse<ConsoleColor>(config.ConsoleColor, true, out var color)
+                && Enum.IsDefined(typeof(ConsoleColor), color))
             {
-                string path = string.IsNullOrEmpty(prefix) ? filename : prefix + filename;
+                return color;
+            }
+
+            return ConsoleColor.Cyan;
+        }
+
+        private static void ShowBanner()
+        {
+            Console.ForegroundColor = themeColor;
+            Console.WriteLine(@"
+    ____                  __  __          __ _
+   |  _ \ ___ _ __   ___ |  \/  | ___  __| (_) ___
+   | |_) / _ \ '_ \ / _ \| |\/| |/ _ \/ _` | |/ __|
+   |  _ <  __/ |_) | (_) | |  | |  __/ (_| | | (__
+   |_| \_\___| .__/ \___/|_|  |_|\___|\__,_|_|\___|
+            |_|
+");
+            Console.ForegroundColor = themeColor;
+            Console.WriteLine("         RepoMedic v1.4.0 \"Nebula\"");
+            Console.ForegroundColor = ConsoleColor.DarkGray;
+            Console.WriteLine("       GitHub Repository Health Checker");
+            Console.WriteLine("==============================================");
+            Console.ResetColor();
+        }
+
+        private static void ShowHelp()
+        {
+            Console.ForegroundColor = themeColor;
+            Console.WriteLine("\nRepoMedic - GitHub Repository Health Checker");
+            Console.ResetColor();
+
+            Console.WriteLine("\nUsage:");
+            Console.WriteLine("  RepoMedic <owner/repo> [options]");
+            Console.WriteLine("  Or enter a command directly.");
+
+            Console.WriteLine("\nCommands:");
+            Console.WriteLine("  --help, -h              Show help");
+            Console.WriteLine("  --achievements, -a       Show achievements");
+            Console.WriteLine("  saturn                   Secret");
+            Console.WriteLine("\nOptions:");
+            Console.WriteLine("  --pro                    Silent mode");
+            Console.WriteLine("  --silent, --quiet         Silent mode aliases");
+            Console.WriteLine("  --skip-readme             Skip README check");
+            Console.WriteLine("  --skip-license            Skip LICENSE check");
+
+            Console.WriteLine("\nExamples:");
+            Console.WriteLine("  RepoMedic octocat/hello-world");
+            Console.WriteLine("  RepoMedic octocat/hello-world --pro");
+            Console.WriteLine("  RepoMedic octocat/hello-world --skip-license\n");
+        }
+
+        private static void ShowAchievements()
+        {
+            Console.ForegroundColor = themeColor;
+            Console.WriteLine("\n==============================================");
+            Console.WriteLine("              REPOMEDIC ACHIEVEMENTS");
+            Console.WriteLine("==============================================\n");
+            Console.ResetColor();
+
+            if (!File.Exists(achievementsPath))
+            {
+                Console.WriteLine("No achievements yet. Go check some repos!");
+                return;
+            }
+
+            string[] unlocked = File.ReadAllLines(achievementsPath);
+
+            if (unlocked.Length == 0)
+            {
+                Console.WriteLine("No achievements yet. Go check some repos!");
+                return;
+            }
+
+            foreach (var item in unlocked)
+                Console.WriteLine($"[Unlocked] {item}");
+        }
+
+        private static void ShowEasterEgg()
+        {
+            Console.ForegroundColor = themeColor;
+            Console.WriteLine(@"
+                 .         .
+            .       .         .
+              .-'''''''-.
+            .'           '.
+           /               \
+          |      NEBULA     |
+          |   *  .  *  .     |
+           \               /
+            '.           .'
+              '-.......-'
+            .    *    .   *
+");
+            Console.ForegroundColor = themeColor;
+            Console.WriteLine("  You found the Nebula.");
+            Console.WriteLine("  Some things are hidden in the stars.");
+            Console.WriteLine("  Keep exploring.\n");
+            Console.ResetColor();
+        }
+
+        private static async Task<bool> FileExists(
+            GitHubClient github,
+            string owner,
+            string repo,
+            string filename,
+            List<string> searchPaths)
+        {
+            foreach (var prefix in searchPaths)
+            {
+                string path = string.IsNullOrEmpty(prefix)
+                    ? filename
+                    : $"{prefix.TrimEnd('/')}/{filename}";
 
                 try
                 {
@@ -34,11 +151,11 @@ namespace repomedic
                 }
                 catch (NotFoundException)
                 {
-                    continue; // no file
+                    continue;
                 }
                 catch (RateLimitExceededException)
                 {
-                    Console.WriteLine("Error: The limit of requests has expired!!!");
+                    Console.WriteLine("Error: The limit of requests has expired!");
                     return false;
                 }
             }
@@ -46,11 +163,14 @@ namespace repomedic
             return false;
         }
 
-        private static async Task<bool> HasWorkflows(GitHubClient github, string owner, string repo)
+        private static async Task<bool> HasWorkflows(
+            GitHubClient github, string owner, string repo)
         {
             try
             {
-                var files = await github.Repository.Content.GetAllContents(owner, repo, ".github/workflows");
+                var files = await github.Repository.Content.GetAllContents(
+                    owner, repo, ".github/workflows");
+
                 return files.Count > 0;
             }
             catch (NotFoundException)
@@ -59,12 +179,13 @@ namespace repomedic
             }
             catch (RateLimitExceededException)
             {
-                Console.WriteLine("Error: The limit of requests has expired!!!");
+                Console.WriteLine("Error: The limit of requests has expired!");
                 return false;
             }
         }
 
-        private static void PrintResult(string checkName, bool isSuccess, string tip, bool isPro)
+        private static void PrintResult(
+            string checkName, bool isSuccess, string tip, bool isPro)
         {
             if (isSuccess)
             {
@@ -82,16 +203,15 @@ namespace repomedic
                     Console.WriteLine($"    Tip: {tip}\n");
                 }
             }
+
             Console.ResetColor();
         }
 
         private static void UnlockAchievement(string achievement, bool isPro)
         {
-            List<string> achievements = new List<string>();
-            if (File.Exists(achievementsPath))
-            {
-                achievements = File.ReadAllLines(achievementsPath).ToList();
-            }
+            List<string> achievements = File.Exists(achievementsPath)
+                ? File.ReadAllLines(achievementsPath).ToList()
+                : new List<string>();
 
             if (!achievements.Contains(achievement))
             {
@@ -100,7 +220,7 @@ namespace repomedic
 
                 if (!isPro)
                 {
-                    Console.ForegroundColor = ConsoleColor.Cyan;
+                    Console.ForegroundColor = themeColor;
                     Console.WriteLine($"\n[NEW ACHIEVEMENT] {achievement}");
                     Console.ResetColor();
                 }
@@ -111,198 +231,172 @@ namespace repomedic
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-            // Check for --achievements command
-            if (args.Contains("--achievements") || args.Contains("-a"))
-            {
-                Console.ForegroundColor = ConsoleColor.Magenta;
-                Console.WriteLine("========================================");
-                Console.WriteLine("         RepoMedic Achievements         ");
-                Console.WriteLine("========================================\n");
-                Console.ResetColor();
-
-                if (File.Exists(achievementsPath))
-                {
-                    string[] unlocked = File.ReadAllLines(achievementsPath);
-                    if (unlocked.Length == 0)
-                    {
-                        Console.WriteLine("No achievements yet. Go check some repos!");
-                    }
-                    else
-                    {
-                        foreach (var item in unlocked)
-                        {
-                            Console.WriteLine($"[Unlocked] {item}");
-                        }
-                    }
-                }
-                else
-                {
-                    Console.WriteLine("No achievements yet. Go check some repos!");
-                }
-                return;
-            }
-
-            bool skipLicenceArg = args.Contains("--skip-license");
-            bool skipReadmeArg = args.Contains("--skip-readme");
             bool isPro = args.Contains("--pro") || args.Contains("--silent") || args.Contains("--quiet");
+            bool skipReadmeArg = args.Contains("--skip-readme");
+            bool skipLicenceArg = args.Contains("--skip-license");
+
+            string? startupRepo = args.FirstOrDefault(a => !a.StartsWith("--"));
 
             RepoMedicConfig config = new RepoMedicConfig();
             string configPath = ".repomedic.json";
 
             if (File.Exists(configPath))
             {
-                string jsonString = File.ReadAllText(configPath);
-                config = JsonSerializer.Deserialize<RepoMedicConfig>(jsonString) ?? new RepoMedicConfig();
-
-                if (!isPro)
+                try
                 {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("[INFO] Loaded settings from .repomedic.json\n");
-                    Console.ResetColor();
+                    string jsonString = File.ReadAllText(configPath);
+                    config = JsonSerializer.Deserialize<RepoMedicConfig>(jsonString)
+                        ?? new RepoMedicConfig();
+
+                    config.SearchPaths ??= new List<string>(defaultPaths);
+
+                    if (config.SearchPaths.Count == 0)
+                        config.SearchPaths = new List<string>(defaultPaths);
+
+                    if (!isPro)
+                    {
+                        Console.ForegroundColor = ConsoleColor.DarkGray;
+                        Console.WriteLine("[INFO] Loaded settings from .repomedic.json\n");
+                        Console.ResetColor();
+                    }
                 }
+                catch (JsonException)
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("[ERROR] Invalid .repomedic.json. Using defaults.\n");
+                    Console.ResetColor();
+                    config = new RepoMedicConfig();
+                }
+            }
+
+            themeColor = GetCustomColor(config);
+
+            if (args.Contains("--help") || args.Contains("-h"))
+            {
+                ShowHelp();
+                return;
+            }
+
+            if (args.Contains("--achievements") || args.Contains("-a"))
+            {
+                ShowAchievements();
+                return;
             }
 
             while (true)
             {
                 if (!isPro)
+                    ShowBanner();
+
+                string? input = startupRepo;
+                startupRepo = null;
+
+                if (string.IsNullOrWhiteSpace(input))
                 {
-                    Console.ForegroundColor = ConsoleColor.Magenta;
-                    Console.WriteLine("========================================");
-                    Console.WriteLine("         RepoMedic v1.3.1               ");
-                    Console.WriteLine("  GitHub Repository Health Checker      ");
-                    Console.WriteLine("========================================\n");
+                    Console.ForegroundColor = themeColor;
+                    Console.Write("> ");
                     Console.ResetColor();
-                }
-
-                GitHubClient? github = null;
-                string? token = null;
-                Repository repoInfo;
-
-                string? input = null;
-
-                if (isPro)
-                {
-                    input = args.FirstOrDefault(a => !a.StartsWith("--"));
-                }
-
-                if (string.IsNullOrEmpty(input))
-                {
-                    Console.WriteLine("Please enter GitHub repository (URL or owner/repo). You can add flags like '--pro' or '--skip-license': ");
                     input = Console.ReadLine();
                 }
 
-                if (!string.IsNullOrEmpty(input))
+                if (string.IsNullOrWhiteSpace(input))
+                    continue;
+
+                input = input.Trim();
+
+                // Interactive commands
+                if (input == "--help" || input == "-h")
                 {
-                    string[] inputParts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-
-                    if (inputParts.Contains("--pro") || inputParts.Contains("--silent") || inputParts.Contains("--quiet")) isPro = true;
-                    if (inputParts.Contains("--skip-readme")) skipReadmeArg = true;
-                    if (inputParts.Contains("--skip-license")) skipLicenceArg = true;
-
-                    input = inputParts.FirstOrDefault(a => !a.StartsWith("--"));
-
-                    var unknownFlags = inputParts.Where(a => a.StartsWith("--") && a != "--pro" && a != "--silent" && a != "--quiet" && a != "--skip-readme" && a != "--skip-license").ToList();
-                    if (unknownFlags.Any())
-                    {
-                        Console.ForegroundColor = ConsoleColor.Yellow;
-                        Console.WriteLine($"[WARNING] Unknown flag(s) ignored: {string.Join(", ", unknownFlags)}");
-                        Console.ResetColor();
-                    }
-
-                    if (string.IsNullOrEmpty(input))
-                    {
-                        Console.Write("Please enter the repository to check (owner/repo): ");
-                        input = Console.ReadLine();
-
-                        if (input != null && input.StartsWith("--"))
-                        {
-                            Console.ForegroundColor = ConsoleColor.Red;
-                            Console.WriteLine("[ERROR] You entered a flag instead of a repository. Restarting...\n");
-                            Console.ResetColor();
-                            continue;
-                        }
-                    }
+                    ShowHelp();
+                    continue;
                 }
+
+                if (input == "--achievements" || input == "-a")
+                {
+                    ShowAchievements();
+                    continue;
+                }
+
+                if (input.Equals("saturn", StringComparison.OrdinalIgnoreCase)
+                    || input.Equals("nebula", StringComparison.OrdinalIgnoreCase)
+                    || input.Equals("v1.4.0", StringComparison.OrdinalIgnoreCase))
+                {
+                    ShowEasterEgg();
+                    continue;
+                }
+
+                string[] inputParts = input.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+                if (inputParts.Contains("--pro") || inputParts.Contains("--silent") || inputParts.Contains("--quiet"))
+                    isPro = true;
+
+                if (inputParts.Contains("--skip-readme"))
+                    skipReadmeArg = true;
+
+                if (inputParts.Contains("--skip-license"))
+                    skipLicenceArg = true;
+
+                var unknownFlags = inputParts.Where(a =>
+                    a.StartsWith("--") &&
+                    a != "--pro" &&
+                    a != "--silent" &&
+                    a != "--quiet" &&
+                    a != "--skip-readme" &&
+                    a != "--skip-license").ToList();
+
+                if (unknownFlags.Any())
+                {
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+                    Console.WriteLine($"[WARNING] Unknown flag(s) ignored: {string.Join(", ", unknownFlags)}");
+                    Console.ResetColor();
+                }
+
+                input = inputParts.FirstOrDefault(a => !a.StartsWith("--"));
+
+                if (string.IsNullOrEmpty(input))
+                    continue;
 
                 string owner = "";
                 string repo = "";
 
-                // Easter Egg
-                if (input?.ToLower() == "saturn" || input?.ToLower() == "v1.3.1")
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkYellow;
-                    Console.WriteLine("\n          .         .          ");
-                    Console.WriteLine("      .         .         .    ");
-                    Console.WriteLine("          .-'''''-.          ");
-                    Console.WriteLine("        .'         '.        ");
-                    Console.WriteLine("       /             \\       ");
-                    Console.ForegroundColor = ConsoleColor.Cyan;
-                    Console.WriteLine("  ----|---------------|----  ");
-                    Console.ForegroundColor = ConsoleColor.DarkYellow;
-                    Console.WriteLine("       \\             /       ");
-                    Console.WriteLine("        '.         .'        ");
-                    Console.WriteLine("          '-.....-'          ");
-                    Console.WriteLine("      .         .         .    ");
-                    Console.WriteLine("          .         .          ");
+                input = input.Replace(".git", "");
+                string[] parts = input.Split('/');
 
-                    Console.WriteLine("\nSecret found!");
-                    Console.WriteLine("You actually typed that? Nice.");
-                    Console.WriteLine("Saturn is pretty cool. I spent like 10 minutes trying to draw these rings using just text characters.");
-                    Console.WriteLine("Anyway, let's go check some repositories!\n");
+                if (input.Contains("github.com"))
+                {
+                    if (parts.Length >= 2)
+                    {
+                        owner = parts[parts.Length - 2];
+                        repo = parts[parts.Length - 1];
+                    }
+                }
+                else if (parts.Length == 2)
+                {
+                    owner = parts[0];
+                    repo = parts[1];
+                }
+
+                if (string.IsNullOrEmpty(owner) || string.IsNullOrEmpty(repo))
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine("Error: invalid format. Use 'owner/repo' or a GitHub URL.\n");
                     Console.ResetColor();
 
                     if (isPro)
-                    {
-                        return;
-                    }
-                    continue;
-                }
-
-                if (!string.IsNullOrEmpty(input))
-                {
-                    input = input.Replace(".git", "");
-                    string[] parts = input.Split('/');
-
-                    if (input.Contains("github.com"))
-                    {
-                        if (parts.Length >= 2)
-                        {
-                            owner = parts[parts.Length - 2];
-                            repo = parts[parts.Length - 1];
-                        }
-                    }
-                    else
-                    {
-                        if (parts.Length == 2)
-                        {
-                            owner = parts[0];
-                            repo = parts[1];
-                        }
-                    }
-                }
-
-                // Checking for errors
-                if (string.IsNullOrEmpty(owner) || string.IsNullOrEmpty(repo))
-                {
-                    Console.WriteLine("Error: invalid format. Please use 'owner/repo' or a valid GitHub URL.\n");
-
-                    if (isPro)
-                    {
                         Environment.Exit(2);
-                    }
 
                     continue;
                 }
 
-                // Enter token
+                string? token;
+
                 if (isPro)
                 {
                     token = Environment.GetEnvironmentVariable("GITHUB_TOKEN");
                 }
                 else
                 {
-                    Console.WriteLine("\nTip: A GitHub token increases your API limit from 60 to 5000 requests/hour.");
-                    Console.Write("Please enter your GitHub token (or press Enter to skip): ");
+                    Console.Write("\nGitHub token (Enter to skip): ");
                     token = Console.ReadLine();
                 }
 
@@ -311,8 +405,7 @@ namespace repomedic
 
                 if (!isPro)
                 {
-                    Console.WriteLine("\nDo you want to skip any checks?");
-                    Console.Write("Skip README.md check? (y/n): ");
+                    Console.Write("\nSkip README check? (y/n): ");
                     skipReadmeInteractive = Console.ReadLine()?.ToLower() == "y";
 
                     Console.Write("Skip LICENSE check? (y/n): ");
@@ -322,17 +415,14 @@ namespace repomedic
                 bool skipReadme = skipReadmeArg || skipReadmeInteractive || config.SkipReadme;
                 bool skipLicence = skipLicenceArg || skipLicenceInteractive || config.SkipLicense;
 
-                if (!string.IsNullOrEmpty(token))
-                {
-                    github = new GitHubClient(new ProductHeaderValue("RepoMedic"))
+                GitHubClient github = string.IsNullOrEmpty(token)
+                    ? new GitHubClient(new ProductHeaderValue("RepoMedic"))
+                    : new GitHubClient(new ProductHeaderValue("RepoMedic"))
                     {
                         Credentials = new Credentials(token)
                     };
-                }
-                else
-                {
-                    github = new GitHubClient(new ProductHeaderValue("RepoMedic"));
-                }
+
+                Repository repoInfo;
 
                 try
                 {
@@ -346,49 +436,36 @@ namespace repomedic
                 }
                 catch (AuthorizationException)
                 {
-                    Console.WriteLine("Error: Invalid GitHub token. Please check your credentials.\n");
+                    Console.WriteLine("Error: Invalid GitHub token.\n");
                     if (isPro) Environment.Exit(1);
                     continue;
                 }
 
-                if (!isPro)
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("\n----------------------------------------");
-                    Console.WriteLine($"Checking: {owner}/{repo}");
-                    Console.WriteLine("----------------------------------------\n");
-                    Console.ResetColor();
-                }
+                Console.ForegroundColor = ConsoleColor.DarkGray;
+                Console.WriteLine($"\nChecking: {owner}/{repo}\n");
+                Console.ResetColor();
 
-                Console.WriteLine("\nChecking repository...\n");
+                bool hasREADME = skipReadme ? false : await FileExists(github, owner, repo, "README.md", config.SearchPaths);
+                bool hasGitignore = config.SkipGitignore ? false : await FileExists(github, owner, repo, ".gitignore", config.SearchPaths);
+                bool hasLICENSE = skipLicence ? false :
+                    (await FileExists(github, owner, repo, "LICENSE", config.SearchPaths)
+                    || await FileExists(github, owner, repo, "LICENSE.md", config.SearchPaths)
+                    || await FileExists(github, owner, repo, "LICENSE.txt", config.SearchPaths));
 
-                bool hasREADME = skipReadme ? false : await FileExists(github, owner, repo, "README.md");
-                bool hasGitignore = config.SkipGitignore ? false : await FileExists(github, owner, repo, ".gitignore");
-                bool hasLICENSE = skipLicence ? false : (await FileExists(github, owner, repo, "LICENSE") || await FileExists(github, owner, repo, "LICENSE.md") || await FileExists(github, owner, repo, "LICENSE.txt"));
                 bool hasWorkflows = config.SkipActions ? false : await HasWorkflows(github, owner, repo);
-                bool hasContributing = config.SkipContributing ? false : await FileExists(github, owner, repo, "CONTRIBUTING.md");
+                bool hasContributing = config.SkipContributing ? false : await FileExists(github, owner, repo, "CONTRIBUTING.md", config.SearchPaths);
                 bool hasDescription = config.SkipDescription ? false : !string.IsNullOrEmpty(repoInfo.Description);
+                bool hasSecurity = config.SkipSecurity ? false : await FileExists(github, owner, repo, "SECURITY.md", config.SearchPaths);
+                bool hasCodeOfConduct = config.SkipCodeOfConduct ? false : await FileExists(github, owner, repo, "CODE_OF_CONDUCT.md", config.SearchPaths);
 
-                if (!isPro)
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("----------------------------------------\n");
-                    Console.ResetColor();
-                }
-
-                if (!skipReadme) PrintResult("README.md", hasREADME, "Add README.md in your repository", isPro);
-                if (!config.SkipGitignore) PrintResult(".gitignore", hasGitignore, "Add .gitignore to ignore bin/ and obj/", isPro);
-                if (!skipLicence) PrintResult("LICENSE", hasLICENSE, "Add LICENSE to your repository", isPro);
-                if (!config.SkipActions) PrintResult("GitHub Actions", hasWorkflows, "Add a .github/workflows folder for CI/CD", isPro);
-                if (!config.SkipContributing) PrintResult("CONTRIBUTING.md", hasContributing, "Add CONTRIBUTING.md to guide new contributors.", isPro);
-                if (!config.SkipDescription) PrintResult("Repository Description", hasDescription, "Add a short description in the 'About' section on GitHub.", isPro);
-
-                if (!isPro)
-                {
-                    Console.ForegroundColor = ConsoleColor.DarkGray;
-                    Console.WriteLine("----------------------------------------\n");
-                    Console.ResetColor();
-                }
+                if (!skipReadme) PrintResult("README.md", hasREADME, "Add README.md to your repository.", isPro);
+                if (!config.SkipGitignore) PrintResult(".gitignore", hasGitignore, "Add .gitignore to ignore build files.", isPro);
+                if (!skipLicence) PrintResult("LICENSE", hasLICENSE, "Add a LICENSE file.", isPro);
+                if (!config.SkipActions) PrintResult("GitHub Actions", hasWorkflows, "Add GitHub Actions workflows.", isPro);
+                if (!config.SkipContributing) PrintResult("CONTRIBUTING.md", hasContributing, "Add contributing guidelines.", isPro);
+                if (!config.SkipDescription) PrintResult("Repository Description", hasDescription, "Add a short repository description.", isPro);
+                if (!config.SkipSecurity) PrintResult("SECURITY.md", hasSecurity, "Add a security policy.", isPro);
+                if (!config.SkipCodeOfConduct) PrintResult("CODE_OF_CONDUCT.md", hasCodeOfConduct, "Add a code of conduct.", isPro);
 
                 int passed = 0;
                 int total = 0;
@@ -399,50 +476,61 @@ namespace repomedic
                 if (!config.SkipActions) { total++; if (hasWorkflows) passed++; }
                 if (!config.SkipContributing) { total++; if (hasContributing) passed++; }
                 if (!config.SkipDescription) { total++; if (hasDescription) passed++; }
+                if (!config.SkipSecurity) { total++; if (hasSecurity) passed++; }
+                if (!config.SkipCodeOfConduct) { total++; if (hasCodeOfConduct) passed++; }
 
                 int score = total == 0 ? 100 : (passed * 100) / total;
 
                 if (!isPro)
                 {
-                    if (score >= 75) { Console.ForegroundColor = ConsoleColor.Green; Console.WriteLine($"\nYour score: {score}/100"); Console.ResetColor(); }
-                    else if (score >= 50) { Console.ForegroundColor = ConsoleColor.Yellow; Console.WriteLine($"\nYour score: {score}/100"); Console.ResetColor(); }
-                    else { Console.ForegroundColor = ConsoleColor.Red; Console.WriteLine($"\nYour score: {score}/100"); Console.ResetColor(); }
+                    if (score >= 75) Console.ForegroundColor = ConsoleColor.Green;
+                    else if (score >= 50) Console.ForegroundColor = ConsoleColor.Yellow;
+                    else Console.ForegroundColor = ConsoleColor.Red;
 
-                    Console.WriteLine();
-
-                    if (score == 100) { Console.ForegroundColor = ConsoleColor.Green; Console.WriteLine("PERFECT! Your repository is in ideal health!"); }
-                    else if (score >= 50) { Console.ForegroundColor = ConsoleColor.Yellow; Console.WriteLine("Not bad, but your repo needs a little checkup."); }
-                    else { Console.ForegroundColor = ConsoleColor.Red; Console.WriteLine("Ouch... Your repository is sick. Let's fix it!"); }
+                    Console.WriteLine($"\nYour score: {score}/100");
                     Console.ResetColor();
 
-                    // SAVE ACHIEVEMENTS
-                    if (score == 100) UnlockAchievement("Perfect Health", isPro);
-                    if (total == 0) UnlockAchievement("Ghost Repo", isPro);
-                    else if (skipReadme || skipLicence || config.SkipGitignore || config.SkipActions) UnlockAchievement("Selective Surgeon", isPro);
+                    if (score == 100)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Green;
+                        Console.WriteLine("PERFECT! Your repository is in ideal health!");
+                    }
+                    else if (score >= 50)
+                    {
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine("Not bad, but your repo needs a little checkup.");
+                    }
+                    else
+                    {
+                        Console.ForegroundColor = ConsoleColor.Red;
+                        Console.WriteLine("Ouch... Your repository is sick. Let's fix it!");
+                    }
+
+                    Console.ResetColor();
                 }
                 else
                 {
-                    if (score == 100) Console.WriteLine($"Score: {score}/100\n[SYSTEM] Perfect health detected. You may proceed, human.");
-                    else if (score < 50) Console.WriteLine($"Score: {score}/100\n[SYSTEM] Critical failure. Your repository is beyond repair.");
-                    else Console.WriteLine($"Score: {score}/100");
-
-                    // Save silently in Pro mode
-                    if (score == 100) UnlockAchievement("Perfect Health", true);
-                    if (isPro) UnlockAchievement("Silent Assassin", true);
-                    if (total == 0) UnlockAchievement("Ghost Repo", true);
-                    else if (skipReadme || skipLicence || config.SkipGitignore || config.SkipActions) UnlockAchievement("Selective Surgeon", true);
+                    if (score == 100)
+                        Console.WriteLine($"Score: {score}/100\n[SYSTEM] Perfect health detected.");
+                    else if (score < 50)
+                        Console.WriteLine($"Score: {score}/100\n[SYSTEM] Critical failure.");
+                    else
+                        Console.WriteLine($"Score: {score}/100");
                 }
+
+                if (score == 100) UnlockAchievement("Perfect Health", isPro);
+                if (total == 0) UnlockAchievement("Ghost Repo", isPro);
+                else if (skipReadme || skipLicence || config.SkipGitignore || config.SkipActions || config.SkipContributing || config.SkipSecurity || config.SkipCodeOfConduct)
+                    UnlockAchievement("Selective Surgeon", isPro);
 
                 if (isPro)
                 {
+                    UnlockAchievement("Silent Assassin", true);
                     Environment.Exit(score < 50 ? 1 : 0);
                 }
 
-                Console.WriteLine("\nDo you want to check another repository? (y/n)");
-                var answer = Console.ReadLine();
-
-                if (answer?.ToLower() != "y") break;
-
+                Console.WriteLine("\nPress Enter to check another repository.");
+                Console.ReadLine();
                 Console.Clear();
             }
         }
