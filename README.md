@@ -32,7 +32,11 @@ Make sure you have the [.NET SDK](https://dotnet.microsoft.com/download) install
 
     dotnet tool install --global RepoMedic
 
-*Note: To update to the latest version in the future, use `dotnet tool update --global RepoMedic`.*
+## Updating
+
+To update RepoMedic to the latest version, run:
+
+    dotnet tool update --global RepoMedic
 
 ## Usage
 
