@@ -1,13 +1,12 @@
 # RepoMedic
 
-[![Version](https://img.shields.io/badge/Release-v1.3.0_Saturn-orange?style=for-the-badge)]()
-
+[![Version](https://img.shields.io/badge/Release-v1.4.0_Nebula-purple?style=for-the-badge)](https://github.com/ilyashulga13/RepoMedic/releases)
 <br />
 
 [![NuGet](https://img.shields.io/nuget/v/RepoMedic.svg)](https://www.nuget.org/packages/RepoMedic)
 [![Publish to NuGet](https://github.com/ilyashulga13/RepoMedic/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/ilyashulga13/RepoMedic/actions/workflows/publish.yml?branch=main)
 
-RepoMedic is a simple and fast CLI tool written in C# that checks the health of your GitHub repository. It verifies if your project has the essential files needed for open-source development and gives it a score out of 100.
+RepoMedic is a simple and fast CLI tool written in C# that checks the health of your GitHub repository. It verifies if your project has the essential files and settings needed for open-source development and gives it a score out of 100.
 
 ## Why use RepoMedic?
 
@@ -18,109 +17,155 @@ When starting a new project, it is easy to forget the small but crucial details 
 - Checks for `README.md`, `.gitignore`, and `LICENSE` (supports `LICENSE`, `LICENSE.md`, `LICENSE.txt`).
 - Checks if GitHub Actions are set up (in the `.github/workflows` folder).
 - Checks for `CONTRIBUTING.md` and Repository Description.
-- **Flexible:** You can skip checks using interactive prompts, command-line flags (`--skip-license`, `--skip-readme`), or a `.repomedic.json` config file.
+- Checks for `SECURITY.md` and `CODE_OF_CONDUCT.md`.
+- **Flexible:** Skip checks using interactive prompts, command-line flags, or a `.repomedic.json` configuration file.
+- **Customizable:** Configure file search paths and console colors using `.repomedic.json`.
 - **Interactive:** Check multiple repositories without restarting the program.
 - Gives a final "Doctor's Verdict" based on your score.
-- **Pro Mode (`--pro`, `--silent`, `--quiet`):** For CI/CD pipelines. Disables prompts and colors, and returns an Exit Code 1 if the score is below 50.
-- **Achievements System:** Unlock special in-game style achievements for your activity. View them using `--achievements` or `-a`.
+- **Pro Mode (`--pro`, `--silent`, `--quiet`):** Designed for CI/CD pipelines. Disables interactive prompts and returns a non-zero exit code if the score is below 50.
+- **Achievements System:** Unlock special achievements for your activity. View them using `--achievements` or `-a`.
+- **Command-line shortcuts:** Access help using `--help` or `-h`.
 
 ## Installation
 
 Make sure you have the [.NET SDK](https://dotnet.microsoft.com/download) installed. Then open your terminal and run:
 
-```bash
-dotnet tool install --global RepoMedic
-```
+    dotnet tool install --global RepoMedic
 
 *Note: To update to the latest version in the future, use `dotnet tool update --global RepoMedic`.*
 
 ## Usage
 
-Once installed, simply run the command in your terminal:
+Once installed, simply run:
 
-```bash
-repomedic
-```
+    repomedic
 
-For CI/CD pipelines (Pro Mode), you can pass arguments directly:
+You can also pass a repository directly:
 
-```bash
-repomedic --pro owner/repo
-```
+    repomedic owner/repo
 
-The app will ask you for a GitHub repository, your token (optional), and if you want to skip any specific checks.
+Or use a GitHub URL:
 
-Here is what it looks like:
+    repomedic https://github.com/owner/repo
 
-```text
-Please enter GitHub repository (URL or owner/repo): 
-ilyashulga13/RepoMedic
+### Command-line options
 
-Tip: A GitHub token increases your API limit from 60 to 5000 requests/hour.
-Please enter your GitHub token (or press Enter to skip): 
+| Command | Description |
+|---|---|
+| `--help`, `-h` | Display the help menu |
+| `--achievements`, `-a` | Display unlocked achievements |
+| `--pro` | Enable Pro Mode |
+| `--silent`, `--quiet` | Run without interactive prompts |
+| `--skip-readme` | Skip the README check |
+| `--skip-license` | Skip the LICENSE check |
 
-Do you want to skip any checks?
-Skip README.md check? (y/n): n
-Skip LICENSE check? (y/n): n
+### Pro Mode
 
-----------------------------------------
-Checking: ilyashulga13/RepoMedic
-----------------------------------------
+For CI/CD pipelines, you can pass arguments directly:
 
-Checking repository...
+    repomedic --pro owner/repo
 
-[OK] README.md found!
-[OK] .gitignore found!
-[OK] LICENSE found!
-[OK] GitHub Actions found!
-[OK] CONTRIBUTING.md found!
-[OK] Repository Description found!
+Pro Mode uses the `GITHUB_TOKEN` environment variable for authentication. It disables interactive prompts and returns an exit code based on the repository's score.
 
-----------------------------------------
-Your score: 100/100
-PERFECT! Your repository is in ideal health!
-```
+## Configuration
+
+RepoMedic supports a `.repomedic.json` configuration file that allows you to customize checks, file search paths, and console colors.
+
+Example configuration:
+
+    {
+      "SkipReadme": false,
+      "SkipLicense": false,
+      "SkipGitignore": false,
+      "SkipActions": false,
+      "SkipContributing": false,
+      "SkipDescription": false,
+      "SkipSecurity": false,
+      "SkipCodeOfConduct": false,
+      "SearchPaths": ["", ".github", "docs"],
+      "ConsoleColor": "Magenta"
+    }
+
+### Configuration options
+
+| Option | Description |
+|---|---|
+| `SkipReadme` | Skip the README check |
+| `SkipLicense` | Skip the LICENSE check |
+| `SkipGitignore` | Skip the .gitignore check |
+| `SkipActions` | Skip the GitHub Actions check |
+| `SkipContributing` | Skip the CONTRIBUTING.md check |
+| `SkipDescription` | Skip the repository description check |
+| `SkipSecurity` | Skip the SECURITY.md check |
+| `SkipCodeOfConduct` | Skip the CODE_OF_CONDUCT.md check |
+| `SearchPaths` | Customize the directories where files are searched |
+| `ConsoleColor` | Customize the console theme color |
+
+The configuration file is optional. RepoMedic uses its default settings if the file is missing.
+
+## Example
+
+    Checking: owner/repo
+
+    Checking repository...
+
+    [OK] README.md found!
+    [OK] .gitignore found!
+    [OK] LICENSE found!
+    [OK] GitHub Actions found!
+    [OK] CONTRIBUTING.md found!
+    [OK] Repository Description found!
+    [OK] SECURITY.md found!
+    [OK] CODE_OF_CONDUCT.md found!
+
+    ----------------------------------------
+    Your score: 100/100
+    PERFECT! Your repository is in ideal health!
 
 ### How the Scoring Works
 
-Every repository starts with 0 points. RepoMedic checks for 6 essential things:
+RepoMedic checks 8 repository health indicators:
+
 - **README.md**
 - **.gitignore**
 - **LICENSE**
 - **GitHub Actions**
 - **CONTRIBUTING.md**
 - **Repository Description**
+- **SECURITY.md**
+- **CODE_OF_CONDUCT.md**
 
-Each check is worth an equal percentage of the final score. If you skip a check using the interactive prompt, flags, or your JSON config, the total score is recalculated dynamically.
+Each check contributes to the final score. If you skip checks using configuration or supported options, the score is recalculated dynamically.
 
-### Why should I use a token?
+## Why should I use a token?
 
-If you skip the token, GitHub allows 60 requests per hour. By providing a Personal Access Token (PAT), the limit increases to 5000 requests per hour. The token is not saved anywhere; it is only used for the current session.
+Without a token, GitHub allows 60 API requests per hour. By providing a Personal Access Token (PAT), the limit increases to up to 5000 requests per hour.
+
+The token is not saved anywhere; it is only used for the current session, unless you explicitly configure your environment to provide it.
 
 ## Build from source
 
-If you want to test the code or add something new:
+If you want to test the code or contribute:
 
-1. Clone the repo:
-   ```bash
-   git clone https://github.com/ilyashulga13/RepoMedic.git
-   ```
-2. Go to the folder:
-   ```bash
-   cd RepoMedic
-   ```
-3. Run it:
-   ```bash
-   dotnet run
-   ```
+1. Clone the repository:
+
+       git clone https://github.com/ilyashulga13/RepoMedic.git
+
+2. Go to the project folder:
+
+       cd RepoMedic
+
+3. Run the application:
+
+       dotnet run
 
 ## Contributing
 
-I am still learning, so any help is awesome! If you have ideas (like checking for `SECURITY.md` or letting people auto-generate missing files), just open an Issue or send a Pull Request.
+I'm still learning, so any help is awesome! If you have ideas, bug reports, or improvements, feel free to open an Issue or send a Pull Request.
 
 ## About me
 
-Hey! I'm Ilya, a 13-year-old developer. I built this tool to practice C# and help beginners. I'm constantly updating it, so let me know what you think!
+Hey! I'm Ilya, a developer learning C#. I built this tool to practice programming and help developers improve their repositories. I'm constantly updating it, so let me know what you think!
 
 ## License
 
