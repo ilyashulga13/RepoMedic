@@ -15,14 +15,14 @@ namespace repomedic
         public bool SkipDescription { get; set; } = false;
         public bool SkipSecurity { get; set; } = false;
         public bool SkipCodeOfConduct { get; set; } = false;
+        public string? LicenseType { get; set; } = null;
 
         public List<string> SearchPaths { get; set; } =
             new() { "", ".github", "docs" };
 
         public string ConsoleColor { get; set; } = "Cyan";
 
-        public string CommitMessage { get; set; } =
-            "Add MIT License";
+        public string CommitMessage { get; set; } = "Add license";
     }
 
     internal class Program
@@ -152,6 +152,43 @@ namespace repomedic
             Console.WriteLine("  Keep exploring.\n");
 
             Console.ResetColor();
+        }
+
+        private static string? SelectLicense()
+        {
+            string[] licenses =
+            {
+                "MIT",
+                "Apache-2.0",
+                "GPL-3.0",
+                "BSD-3-Clause",
+                "ISC"
+            };
+
+            Console.WriteLine("\nAvailable licenses:");
+
+            for (int i = 0; i < licenses.Length; i++)
+            {
+                Console.WriteLine($"[{i + 1}] {licenses[i]}");
+            }
+
+            Console.Write("\nChoose license [1-5] (Enter to cancel): ");
+
+            string? input = Console.ReadLine();
+
+            if (string.IsNullOrWhiteSpace(input))
+                return null;
+
+            if (int.TryParse(input, out int choice)
+                && choice >= 1
+                && choice <= licenses.Length)
+            {
+                return licenses[choice - 1];
+            }
+
+            Console.WriteLine("[Auto-fix] Invalid license selection.");
+
+            return null;
         }
 
         private static async Task<bool> FileExists(
@@ -333,7 +370,7 @@ namespace repomedic
                             new List<string>(defaultPaths);
                     }
 
-                    config.CommitMessage ??= "Add MIT License";
+                    config.CommitMessage ??= "Add license";
 
                     if (!isPro)
                     {
@@ -846,31 +883,73 @@ namespace repomedic
                     UnlockAchievement("Selective Surgeon", isPro);
                 }
 
-                // AUTO-FIX: Create missing MIT License.
+                // AUTO-FIX: Create selected LICENSE.
                 if (!isPro && !skipLicence && !hasLICENSE)
                 {
-                    Console.WriteLine(
-                        "\n[Auto-fix] LICENSE is missing!");
+                    Console.WriteLine("\n[Auto-fix] LICENSE is missing!");
 
-                    Console.Write(
-                        "Copyright holder: ");
+                    // 1. Get license type from config or ask the user.
+                    string? selectedLicense = config.LicenseType;
 
-                    string? copyrightHolder =
-                        Console.ReadLine();
-
-                    if (!string.IsNullOrWhiteSpace(copyrightHolder))
+                    if (string.IsNullOrWhiteSpace(selectedLicense))
                     {
-                        var autoFixService =
-                            new AutoFixService(github);
+                        selectedLicense = SelectLicense();
+                    }
+                    else
+                    {
+                        Console.WriteLine(
+                            $"[Auto-fix] Using configured license: {selectedLicense}");
+                    }
 
+                    if (selectedLicense == null)
+                    {
+                        Console.WriteLine("[Auto-fix] Operation cancelled.");
+                    }
+                    else
+                    {
                         try
                         {
-                            await autoFixService.CreateMitLicenseAsync(
-                                owner,
-                                repo,
-                                copyrightHolder,
-                                config.SearchPaths.ToArray(),
-                                config.CommitMessage);
+                            var licenseService = new LicenseTemplateService();
+
+                            // 2. Check whether copyright holder is required.
+                            string? copyrightHolder = null;
+
+                            if (licenseService.RequiresCopyrightHolder(selectedLicense))
+                            {
+                                Console.Write("\nCopyright holder: ");
+                                copyrightHolder = Console.ReadLine();
+
+                                if (string.IsNullOrWhiteSpace(copyrightHolder))
+                                {
+                                    Console.WriteLine(
+                                        "[Auto-fix] Copyright holder is empty. Operation cancelled.");
+                                }
+                                else
+                                {
+                                    var autoFixService = new AutoFixService(github);
+
+                                    await autoFixService.CreateLicenseAsync(
+                                        owner,
+                                        repo,
+                                        selectedLicense,
+                                        copyrightHolder,
+                                        config.SearchPaths.ToArray(),
+                                        config.CommitMessage);
+                                }
+                            }
+                            else
+                            {
+                                // GPL-3.0 does not require a copyright holder.
+                                var autoFixService = new AutoFixService(github);
+
+                                await autoFixService.CreateLicenseAsync(
+                                    owner,
+                                    repo,
+                                    selectedLicense,
+                                    null,
+                                    config.SearchPaths.ToArray(),
+                                    config.CommitMessage);
+                            }
                         }
                         catch (Exception ex)
                         {
@@ -878,12 +957,8 @@ namespace repomedic
                                 $"[Auto-fix error] {ex.Message}");
                         }
                     }
-                    else
-                    {
-                        Console.WriteLine(
-                            "Auto-fix cancelled: copyright holder is empty.");
-                    }
                 }
+
 
                 if (isPro)
                 {

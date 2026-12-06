@@ -64,6 +64,23 @@ namespace repomedic.Services
             return template;
         }
 
+        public bool RequiresCopyrightHolder(string licenseType)
+        {
+            if (string.IsNullOrWhiteSpace(licenseType) ||
+                !Licenses.TryGetValue(
+                    licenseType.Trim(),
+                    out string? fileName))
+            {
+                throw new ArgumentException(
+                    $"Unsupported license type: {licenseType}",
+                    nameof(licenseType));
+            }
+
+            string template = GetTemplate(fileName);
+
+            return template.Contains("{{COPYRIGHT_HOLDER}}");
+        }
+
         private string GetTemplate(string fileName)
         {
             var assembly = Assembly.GetExecutingAssembly();

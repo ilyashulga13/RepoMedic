@@ -8,92 +8,167 @@ namespace repomedic.Services
         private readonly GitHubClient _github;
         private readonly LicenseTemplateService _licenseTemplateService;
 
+        private static readonly string[] LicenseFileNames =
+        {
+            "LICENSE",
+            "LICENSE.md",
+            "LICENSE.txt"
+        };
+
         public AutoFixService(GitHubClient github)
         {
-            _github = github;
+            _github = github
+                ?? throw new ArgumentNullException(nameof(github));
+
             _licenseTemplateService = new LicenseTemplateService();
         }
 
-        public async Task CreateMitLicenseAsync(
+        public async Task CreateLicenseAsync(
             string owner,
             string repo,
-            string copyrightHolder,
+            string licenseType,
+            string? copyrightHolder,
             string[] searchPaths,
             string commitMessage)
         {
-            // 1. Check whether LICENSE already exists.
-            foreach (string searchPath in searchPaths)
+            if (string.IsNullOrWhiteSpace(owner))
+                throw new ArgumentException(
+                    "Repository owner cannot be empty.",
+                    nameof(owner));
+
+            if (string.IsNullOrWhiteSpace(repo))
+                throw new ArgumentException(
+                    "Repository name cannot be empty.",
+                    nameof(repo));
+
+            if (string.IsNullOrWhiteSpace(licenseType))
+                throw new ArgumentException(
+                    "License type cannot be empty.",
+                    nameof(licenseType));
+
+            searchPaths ??= Array.Empty<string>();
+
+            // 1. Check whether a LICENSE file already exists.
+            Console.WriteLine(
+                "\n[Auto-fix] Checking existing LICENSE files...");
+
+            var pathsToCheck = searchPaths
+                .Where(path => path != null)
+                .Select(path => path.Trim().Trim('/'))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (!pathsToCheck.Contains(
+                "",
+                StringComparer.OrdinalIgnoreCase))
             {
-                string path = string.IsNullOrEmpty(searchPath)
-                    ? "LICENSE"
-                    : $"{searchPath.TrimEnd('/')}/LICENSE";
+                pathsToCheck.Insert(0, "");
+            }
 
-                try
+            foreach (string searchPath in pathsToCheck)
+            {
+                foreach (string fileName in LicenseFileNames)
                 {
-                    await _github.Repository.Content
-                        .GetAllContents(owner, repo, path);
+                    string path = string.IsNullOrWhiteSpace(searchPath)
+                        ? fileName
+                        : $"{searchPath}/{fileName}";
 
-                    Console.WriteLine(
-                        $"LICENSE already exists: {path}");
+                    try
+                    {
+                        await _github.Repository.Content.GetAllContents(
+                            owner,
+                            repo,
+                            path);
 
-                    return;
-                }
-                catch (NotFoundException)
-                {
-                    // File not found. Continue searching.
+                        Console.WriteLine(
+                            $"[Auto-fix] LICENSE already exists: {path}");
+
+                        Console.WriteLine(
+                            "[Auto-fix] No changes were made.");
+
+                        return;
+                    }
+                    catch (NotFoundException)
+                    {
+                        // File does not exist. Continue searching.
+                    }
                 }
             }
 
-            // 2. Generate MIT License.
+            // 2. Generate the selected license.
             string licenseContent =
-                _licenseTemplateService.GenerateMitLicense(
+                _licenseTemplateService.GenerateLicense(
+                    licenseType,
                     copyrightHolder);
 
-            // 3. Validate commit message.
+            // 3. Prepare the commit message.
             if (string.IsNullOrWhiteSpace(commitMessage))
             {
-                commitMessage = "Add MIT License";
+                commitMessage = $"Add {licenseType} License";
             }
 
-            var request = new CreateFileRequest(
-                commitMessage,
-                licenseContent);
-
-            // 4. Ask for user confirmation.
+            // 4. Show the planned operation.
             Console.WriteLine(
-                "\nRepoMedic is ready to create LICENSE.");
+                "\n==============================================");
 
-            Console.WriteLine("Target: LICENSE");
-            Console.WriteLine($"Commit message: {commitMessage}");
-            Console.Write("Continue? [y/N]: ");
+            Console.WriteLine(
+                "             REPOMEDIC AUTO-FIX");
+
+            Console.WriteLine(
+                "==============================================");
+
+            Console.WriteLine($"Repository: {owner}/{repo}");
+            Console.WriteLine($"License:    {licenseType}");
+            Console.WriteLine("Target:     LICENSE");
+            Console.WriteLine($"Commit:     {commitMessage}");
+
+            Console.WriteLine(
+                "==============================================");
+
+            Console.Write(
+                "\nCreate this file? [y/N]: ");
 
             string? answer = Console.ReadLine();
 
             if (!string.Equals(
-                answer,
+                answer?.Trim(),
                 "y",
                 StringComparison.OrdinalIgnoreCase))
             {
-                Console.WriteLine("Operation cancelled!");
+                Console.WriteLine(
+                    "[Auto-fix] Operation cancelled.");
+
                 return;
             }
 
             // 5. Create LICENSE through GitHub API.
             try
             {
+                var request = new CreateFileRequest(
+                    commitMessage,
+                    licenseContent);
+
                 await _github.Repository.Content.CreateFile(
                     owner,
                     repo,
                     "LICENSE",
                     request);
 
+                Console.ForegroundColor = ConsoleColor.Green;
+
                 Console.WriteLine(
-                    "MIT License successfully created!");
+                    "\n[Auto-fix] LICENSE successfully created!");
+
+                Console.ResetColor();
             }
             catch (ApiException ex)
             {
+                Console.ForegroundColor = ConsoleColor.Red;
+
                 Console.WriteLine(
-                    $"GitHub API error: {ex.Message}");
+                    $"\n[Auto-fix] GitHub API error: {ex.Message}");
+
+                Console.ResetColor();
             }
         }
     }

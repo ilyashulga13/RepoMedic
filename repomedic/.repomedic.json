@@ -9,5 +9,14 @@
     "SkipCodeOfConduct": false,
     "SearchPaths": [ "", ".github", "docs" ],
     "ConsoleColor": "Magenta",
-    "CommitMessage": "Add MIT License via RepoMedic",
+
+    {
+        "LicenseType": "Apache-2.0",
+        "CommitMessage": "Add Apache 2.0 License",
+        "SearchPaths": [
+            "",
+            ".github",
+            "docs"
+        ]
+    }
 }
