@@ -8,5 +8,6 @@
     "SkipSecurity": false,
     "SkipCodeOfConduct": false,
     "SearchPaths": [ "", ".github", "docs" ],
-    "ConsoleColor": "Magenta"
+    "ConsoleColor": "Magenta",
+    "CommitMessage": "Add MIT License via RepoMedic",
 }

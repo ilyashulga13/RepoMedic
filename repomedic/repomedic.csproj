@@ -26,9 +26,15 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <None Update=".repomedic.json">
-	    <CopyToOutputDirectory>Always</CopyToOutputDirectory>
-	  </None>
+		<None Update=".repomedic.json">
+			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
+
+	<ItemGroup>
+		<EmbeddedResource Include="Templates\LICENSE\*.txt">
+			<LogicalName>repomedic.Templates.LICENSE.%(Filename)%(Extension)</LogicalName>
+		</EmbeddedResource>
 	</ItemGroup>
 
 </Project>
