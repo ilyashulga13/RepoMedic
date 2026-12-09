@@ -1,7 +1,8 @@
 
 using Octokit;
-using System.Text.Json;
 using repomedic.Services;
+using System.ComponentModel;
+using System.Text.Json;
 
 namespace repomedic
 {
@@ -325,10 +326,26 @@ namespace repomedic
             {
                 var licenseService = new LicenseTemplateService();
 
-                string template =
-                    licenseService.GenerateMitLicense("2bytes");
+                string[] availableLicenses = licenseService.GetAvailableLicenses();
 
-                Console.WriteLine(template);
+                foreach (var licenseType in availableLicenses)
+                {
+                    bool requiresCopyrightHolder = licenseService.RequiresCopyrightHolder(licenseType);
+
+                    string? copyrightHolder = requiresCopyrightHolder ? "2bytes" : null;
+
+                    string licenseContent = licenseService.GenerateLicense(licenseType, copyrightHolder);
+
+                    if (string.IsNullOrWhiteSpace(licenseContent))
+                    {
+                        Console.WriteLine("FAIL: Generate license");
+                    }
+                    else
+                    {
+                        Console.WriteLine($"[OK] {licenseType}");
+                    }
+                }
+
                 return;
             }
 
