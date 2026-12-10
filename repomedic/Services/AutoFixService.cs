@@ -172,6 +172,7 @@ namespace repomedic.Services
             }
         }
 
+
         public async Task CreateReadmeAsync(
             string owner,
             string repo,
@@ -194,6 +195,29 @@ namespace repomedic.Services
 
             searchPaths ??= Array.Empty<string>();
 
+            // 1. Display Auto-fix header.
+            Console.ForegroundColor = ConsoleColor.Cyan;
+
+            Console.WriteLine(
+                "\n==============================================");
+
+            Console.WriteLine(
+                "             REPOMEDIC AUTO-FIX");
+
+            Console.WriteLine(
+                "==============================================");
+
+            Console.ResetColor();
+
+            Console.WriteLine($"Repository: {owner}/{repo}");
+            Console.WriteLine("Feature:    README Auto-fix");
+            Console.WriteLine("Target:     README.md");
+            Console.WriteLine($"Commit:     {commitMessage}");
+
+            Console.WriteLine(
+                "==============================================");
+
+            // 2. Prepare search paths.
             Console.WriteLine(
                 "\n[Auto-fix] Checking existing README files...");
 
@@ -210,6 +234,7 @@ namespace repomedic.Services
                 pathsToCheck.Insert(0, "");
             }
 
+            // 3. Check whether README already exists.
             foreach (string searchPath in pathsToCheck)
             {
                 string path = string.IsNullOrWhiteSpace(searchPath)
@@ -223,11 +248,15 @@ namespace repomedic.Services
                         repo,
                         path);
 
+                    Console.ForegroundColor = ConsoleColor.Yellow;
+
                     Console.WriteLine(
-                        $"[Auto-fix] README already exists: {path}");
+                        $"\n[Auto-fix] README already exists: {path}");
 
                     Console.WriteLine(
                         "[Auto-fix] No changes were made.");
+
+                    Console.ResetColor();
 
                     return;
                 }
@@ -237,10 +266,17 @@ namespace repomedic.Services
                 }
             }
 
-            Console.WriteLine(
-                "[Auto-fix] README was not found.");
+            // 4. README was not found.
+            Console.ForegroundColor = ConsoleColor.Green;
 
-            // README creation will be implemented in the next step.
+            Console.WriteLine(
+                "\n[Auto-fix] README not found.");
+
+            Console.WriteLine(
+                "[Auto-fix] Ready to create README.");
+
+            Console.ResetColor();
         }
+
     }
 }
