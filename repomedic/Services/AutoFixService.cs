@@ -171,5 +171,76 @@ namespace repomedic.Services
                 Console.ResetColor();
             }
         }
+
+        public async Task CreateReadmeAsync(
+            string owner,
+            string repo,
+            string[] searchPaths,
+            string commitMessage)
+        {
+            if (string.IsNullOrWhiteSpace(owner))
+            {
+                throw new ArgumentException(
+                    "Repository owner cannot be empty.",
+                    nameof(owner));
+            }
+
+            if (string.IsNullOrWhiteSpace(repo))
+            {
+                throw new ArgumentException(
+                    "Repository name cannot be empty.",
+                    nameof(repo));
+            }
+
+            searchPaths ??= Array.Empty<string>();
+
+            Console.WriteLine(
+                "\n[Auto-fix] Checking existing README files...");
+
+            var pathsToCheck = searchPaths
+                .Where(path => path != null)
+                .Select(path => path.Trim().Trim('/'))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (!pathsToCheck.Contains(
+                "",
+                StringComparer.OrdinalIgnoreCase))
+            {
+                pathsToCheck.Insert(0, "");
+            }
+
+            foreach (string searchPath in pathsToCheck)
+            {
+                string path = string.IsNullOrWhiteSpace(searchPath)
+                    ? "README.md"
+                    : $"{searchPath}/README.md";
+
+                try
+                {
+                    await _github.Repository.Content.GetAllContents(
+                        owner,
+                        repo,
+                        path);
+
+                    Console.WriteLine(
+                        $"[Auto-fix] README already exists: {path}");
+
+                    Console.WriteLine(
+                        "[Auto-fix] No changes were made.");
+
+                    return;
+                }
+                catch (NotFoundException)
+                {
+                    // File does not exist. Continue searching.
+                }
+            }
+
+            Console.WriteLine(
+                "[Auto-fix] README was not found.");
+
+            // README creation will be implemented in the next step.
+        }
     }
 }
