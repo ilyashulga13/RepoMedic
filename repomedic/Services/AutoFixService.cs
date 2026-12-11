@@ -1,5 +1,6 @@
 ﻿
 using Octokit;
+using repomedic.Services;
 
 namespace repomedic.Services
 {
@@ -9,14 +10,9 @@ namespace repomedic.Services
         private readonly LicenseTemplateService _licenseTemplateService;
         private readonly ConsoleColor _themeColor;
 
-        private static readonly string[] LicenseFileNames =
-        {
-            "LICENSE",
-            "LICENSE.md",
-            "LICENSE.txt"
-        };
-
-        public AutoFixService(GitHubClient github, ConsoleColor themeColor)
+        public AutoFixService(
+            GitHubClient github,
+            ConsoleColor themeColor)
         {
             _github = github
                 ?? throw new ArgumentNullException(nameof(github));
@@ -25,296 +21,352 @@ namespace repomedic.Services
             _themeColor = themeColor;
         }
 
+        // --------------------------------------------------
+        // LICENSE AUTO-FIX
+        // --------------------------------------------------
+
         public async Task CreateLicenseAsync(
             string owner,
             string repo,
             string licenseType,
             string? copyrightHolder,
             string[] searchPaths,
-            string commitMessage)
+            string? commitMessage)
         {
-            if (string.IsNullOrWhiteSpace(owner))
-                throw new ArgumentException("Repository owner cannot be empty.",
-                    nameof(owner));
-
-            if (string.IsNullOrWhiteSpace(repo))
-                throw new ArgumentException("Repository name cannot be empty.",
-                    nameof(repo));
+            if (string.IsNullOrWhiteSpace(owner) ||
+                string.IsNullOrWhiteSpace(repo))
+            {
+                throw new ArgumentException(
+                    "Owner and repository cannot be empty!");
+            }
 
             if (string.IsNullOrWhiteSpace(licenseType))
-                throw new ArgumentException("License type cannot be empty.",
+            {
+                throw new ArgumentException(
+                    "License type cannot be empty!",
                     nameof(licenseType));
-
-            searchPaths ??= Array.Empty<string>();
-
-            // 1. Check whether a LICENSE file already exists.
-            Console.WriteLine("\n[Auto-fix] Checking existing LICENSE files...");
-
-            var pathsToCheck = searchPaths
-                .Where(path => path != null)
-                .Select(path => path.Trim().Trim('/'))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (!pathsToCheck.Contains(
-                "",
-                StringComparer.OrdinalIgnoreCase))
-            {
-                pathsToCheck.Insert(0, "");
             }
 
-            foreach (string searchPath in pathsToCheck)
-            {
-                foreach (string fileName in LicenseFileNames)
-                {
-                    string path = string.IsNullOrWhiteSpace(searchPath)
-                        ? fileName
-                        : $"{searchPath}/{fileName}";
-
-                    try
-                    {
-                        await _github.Repository.Content.GetAllContents(
-                            owner,
-                            repo,
-                            path);
-
-                        Console.WriteLine($"[Auto-fix] LICENSE already exists: {path}");
-
-                        Console.WriteLine("[Auto-fix] No changes were made.");
-
-                        return;
-                    }
-                    catch (NotFoundException)
-                    {
-                        // File does not exist. Continue searching.
-                    }
-                }
-            }
-
-            // 2. Generate the selected license.
-            string licenseContent =
-                _licenseTemplateService.GenerateLicense(
-                    licenseType,
-                    copyrightHolder);
-
-            // 3. Prepare the commit message.
-            if (string.IsNullOrWhiteSpace(commitMessage))
-            {
-                commitMessage = $"Add {licenseType} License";
-            }
-
-            // 4. Show the planned operation.
-            Console.WriteLine("\n==============================================");
-
-            Console.WriteLine("             REPOMEDIC AUTO-FIX");
-
-            Console.WriteLine("==============================================");
-
-            Console.WriteLine($"Repository: {owner}/{repo}");
-            Console.WriteLine($"License:    {licenseType}");
-            Console.WriteLine("Target:     LICENSE");
-            Console.WriteLine($"Commit:     {commitMessage}");
-
-            Console.WriteLine("==============================================");
-
-            Console.Write("\nCreate this file? [y/N]: ");
-
-            string? answer = Console.ReadLine();
-
-            if (!string.Equals(
-                answer?.Trim(),
-                "y",
-                StringComparison.OrdinalIgnoreCase))
-            {
-                Console.WriteLine("[Auto-fix] Operation cancelled.");
-
-                return;
-            }
-
-            // 5. Create LICENSE through GitHub API.
             try
             {
+                string[] paths = NormalizeSearchPaths(searchPaths);
+
+                string[] licenseFileNames =
+                {
+                    "LICENSE",
+                    "LICENSE.md",
+                    "LICENSE.txt"
+                };
+
+                foreach (string path in paths)
+                {
+                    foreach (string fileName in licenseFileNames)
+                    {
+                        if (await FileExistsAsync(
+                            owner, repo, path, fileName))
+                        {
+                            Console.ForegroundColor = ConsoleColor.Yellow;
+                            Console.WriteLine(
+                                $"[Auto-fix] License already exists: " +
+                                $"{CombinePath(path, fileName)}");
+                            Console.ResetColor();
+
+                            return;
+                        }
+                    }
+                }
+
+                string licenseContent =
+                    _licenseTemplateService.GenerateLicense(
+                        licenseType,
+                        copyrightHolder);
+
+                if (string.IsNullOrWhiteSpace(licenseContent))
+                {
+                    Console.WriteLine(
+                        "[Auto-fix] Generated license is empty!");
+
+                    return;
+                }
+
+                string targetPath = "LICENSE";
+
+                string message = string.IsNullOrWhiteSpace(commitMessage)
+                    ? $"Add {licenseType} License"
+                    : commitMessage.Trim();
+
+                PrintHeader("LICENSE AUTO-FIX");
+
+                Console.WriteLine($"Repository: {owner}/{repo}");
+                Console.WriteLine($"License: {licenseType}");
+                Console.WriteLine($"Target: {targetPath}");
+                Console.WriteLine($"Commit message: {message}");
+
+                Console.WriteLine();
+                Console.Write(
+                    "RepoMedic is ready to create LICENSE. Continue? [y/N]: ");
+
+                string? answer = Console.ReadLine();
+
+                if (!string.Equals(
+                    answer?.Trim(),
+                    "y",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine(
+                        "[Auto-fix] Operation cancelled.");
+
+                    return;
+                }
+
                 var request = new CreateFileRequest(
-                    commitMessage,
+                    message,
                     licenseContent);
 
                 await _github.Repository.Content.CreateFile(
                     owner,
                     repo,
-                    "LICENSE",
+                    targetPath,
                     request);
 
                 Console.ForegroundColor = ConsoleColor.Green;
-
-                Console.WriteLine("\n[Auto-fix] LICENSE successfully created!");
-
+                Console.WriteLine(
+                    $"[Auto-fix] Successfully created {targetPath}!");
+                Console.ResetColor();
+            }
+            catch (NotFoundException)
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine(
+                    "[Auto-fix] Repository or requested resource was not found.");
                 Console.ResetColor();
             }
             catch (ApiException ex)
             {
+                PrintApiError(ex);
+            }
+            catch (ArgumentException ex)
+            {
                 Console.ForegroundColor = ConsoleColor.Red;
-
-                Console.WriteLine($"\n[Auto-fix] GitHub API error: {ex.Message}");
-
+                Console.WriteLine($"[Auto-fix] {ex.Message}");
+                Console.ResetColor();
+            }
+            catch (FileNotFoundException ex)
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine($"[Auto-fix] {ex.Message}");
                 Console.ResetColor();
             }
         }
 
+        // --------------------------------------------------
+        // README AUTO-FIX
+        // --------------------------------------------------
 
         public async Task CreateReadmeAsync(
             string owner,
             string repo,
             string[] searchPaths,
-            string commitMessage)
+            string? commitMessage)
         {
-            if (string.IsNullOrWhiteSpace(owner))
+            if (string.IsNullOrWhiteSpace(owner) ||
+                string.IsNullOrWhiteSpace(repo))
             {
-                throw new ArgumentException("Repository owner cannot be empty.",
-                    nameof(owner));
+                throw new ArgumentException(
+                    "Owner and repository cannot be empty!");
             }
 
-            if (string.IsNullOrWhiteSpace(repo))
+            try
             {
-                throw new ArgumentException("Repository name cannot be empty.",
-                    nameof(repo));
-            }
+                string[] paths = NormalizeSearchPaths(searchPaths);
 
-            searchPaths ??= Array.Empty<string>();
-
-            // 1. Display Auto-fix header.
-            Console.ForegroundColor = _themeColor;
-
-            Console.WriteLine("\n==============================================");
-
-            Console.WriteLine("             REPOMEDIC AUTO-FIX");
-
-            Console.WriteLine("==============================================");
-
-            Console.ResetColor();
-
-            Console.WriteLine($"Repository: {owner}/{repo}");
-            Console.WriteLine("Feature:    README Auto-fix");
-            Console.WriteLine("Target:     README.md");
-            Console.WriteLine($"Commit:     {commitMessage}");
-
-            Console.WriteLine("==============================================");
-
-            // 2. Prepare search paths.
-            Console.WriteLine("\n[Auto-fix] Checking existing README files...");
-
-            var pathsToCheck = searchPaths
-                .Where(path => path != null)
-                .Select(path => path.Trim().Trim('/'))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            if (!pathsToCheck.Contains(
-                "",
-                StringComparer.OrdinalIgnoreCase))
-            {
-                pathsToCheck.Insert(0, "");
-            }
-
-            // 3. Check whether README already exists.
-            foreach (string searchPath in pathsToCheck)
-            {
-                string path = string.IsNullOrWhiteSpace(searchPath)
-                    ? "README.md"
-                    : $"{searchPath}/README.md";
-
-                try
+                foreach (string path in paths)
                 {
-                    await _github.Repository.Content.GetAllContents(
-                        owner,
-                        repo,
-                        path);
+                    if (await FileExistsAsync(
+                        owner, repo, path, "README.md"))
+                    {
+                        Console.ForegroundColor = ConsoleColor.Yellow;
+                        Console.WriteLine(
+                            $"[Auto-fix] README already exists: " +
+                            $"{CombinePath(path, "README.md")}");
+                        Console.ResetColor();
 
-                    Console.ForegroundColor = ConsoleColor.Yellow;
+                        return;
+                    }
+                }
 
-                    Console.WriteLine($"\n[Auto-fix] README already exists: {path}");
+                string templatePath = Path.Combine(
+                    AppContext.BaseDirectory,
+                    "Templates",
+                    "README.md");
 
-                    Console.WriteLine("[Auto-fix] No changes were made.");
-
+                if (!File.Exists(templatePath))
+                {
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine(
+                        "[System Error] README template not found!");
                     Console.ResetColor();
 
                     return;
                 }
-                catch (NotFoundException)
+
+                string readmeContent =
+                    await File.ReadAllTextAsync(templatePath);
+
+                if (string.IsNullOrWhiteSpace(readmeContent))
                 {
-                    // File does not exist. Continue searching.
+                    Console.ForegroundColor = ConsoleColor.Red;
+                    Console.WriteLine(
+                        "[System Error] README template is empty!");
+                    Console.ResetColor();
+
+                    return;
                 }
-            }
 
-            // 4. README was not found.
-            Console.ForegroundColor = ConsoleColor.Green;
+                string targetPath = "README.md";
 
-            Console.WriteLine("\n[Auto-fix] README not found.");
+                string message = string.IsNullOrWhiteSpace(commitMessage)
+                    ? "Add README"
+                    : commitMessage.Trim();
 
-            Console.WriteLine("[Auto-fix] Ready to create README.");
+                PrintHeader("README AUTO-FIX");
 
-            Console.ResetColor();
+                Console.WriteLine($"Repository: {owner}/{repo}");
+                Console.WriteLine($"Target: {targetPath}");
+                Console.WriteLine($"Template: {templatePath}");
+                Console.WriteLine($"Commit message: {message}");
 
-            string templatePath = Path.Combine(AppContext.BaseDirectory, "Templates", "README.md");
+                Console.WriteLine();
+                Console.Write(
+                    "RepoMedic is ready to create README. Continue? [y/N]: ");
 
-            if (!File.Exists(templatePath))
-            {
-                Console.ForegroundColor = ConsoleColor.Red;
+                string? answer = Console.ReadLine();
 
-                Console.WriteLine("[System Error] README template not found!");
+                if (!string.Equals(
+                    answer?.Trim(),
+                    "y",
+                    StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine(
+                        "[Auto-fix] Operation cancelled.");
 
-                Console.ResetColor();
+                    return;
+                }
 
-                return;
-            }
+                var request = new CreateFileRequest(
+                    message,
+                    readmeContent);
 
-            string readmeContent = File.ReadAllText(templatePath);
+                await _github.Repository.Content.CreateFile(
+                    owner,
+                    repo,
+                    targetPath,
+                    request);
 
-            if (string.IsNullOrWhiteSpace(readmeContent))
-            {
-                Console.ForegroundColor = ConsoleColor.Red;
-
+                Console.ForegroundColor = ConsoleColor.Green;
                 Console.WriteLine(
-                    "\n[System Error] README template is empty!");
-
+                    $"[Auto-fix] Successfully created {targetPath}!");
                 Console.ResetColor();
-
-                return;
             }
-
-            if (string.IsNullOrWhiteSpace(commitMessage))
+            catch (NotFoundException)
             {
-                commitMessage = "Add README";
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine(
+                    "[Auto-fix] Repository or requested resource was not found.");
+                Console.ResetColor();
             }
+            catch (ApiException ex)
+            {
+                PrintApiError(ex);
+            }
+            catch (IOException ex)
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+                Console.WriteLine(
+                    $"[Auto-fix] Could not read README template: {ex.Message}");
+                Console.ResetColor();
+            }
+        }
+
+        // --------------------------------------------------
+        // HELPERS
+        // --------------------------------------------------
+
+        private async Task<bool> FileExistsAsync(
+            string owner,
+            string repo,
+            string path,
+            string fileName)
+        {
+            try
+            {
+                IReadOnlyList<RepositoryContent> contents =
+                    string.IsNullOrWhiteSpace(path)
+                        ? await _github.Repository.Content.GetAllContents(
+                            owner, repo)
+                        : await _github.Repository.Content.GetAllContents(
+                            owner, repo, path);
+
+                return contents.Any(item =>
+                    string.Equals(
+                        item.Name,
+                        fileName,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+            catch (NotFoundException)
+            {
+                // A missing directory or file means this path has no match.
+                return false;
+            }
+        }
+
+        private static string[] NormalizeSearchPaths(
+            string[]? searchPaths)
+        {
+            var paths = (searchPaths ?? Array.Empty<string>())
+                .Where(path => !string.IsNullOrWhiteSpace(path))
+                .Select(path => path.Trim().Trim('/'))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            // Always check the repository root.
+            if (!paths.Any(string.IsNullOrEmpty))
+            {
+                paths.Insert(0, "");
+            }
+
+            return paths.ToArray();
+        }
+
+        private static string CombinePath(
+            string directory,
+            string fileName)
+        {
+            return string.IsNullOrWhiteSpace(directory)
+                ? fileName
+                : $"{directory}/{fileName}";
+        }
+
+        private void PrintHeader(string title)
+        {
+            Console.WriteLine();
 
             Console.ForegroundColor = _themeColor;
+            Console.WriteLine($"========== {title} ==========");
+            Console.ResetColor();
+        }
 
-            Console.WriteLine("\n==============================================");
+        private static void PrintApiError(ApiException ex)
+        {
+            Console.ForegroundColor = ConsoleColor.Red;
 
-            Console.WriteLine("             README AUTO-FIX");
+            Console.WriteLine(
+                $"[GitHub API Error] {ex.Message}");
 
-            Console.WriteLine("==============================================");
+            Console.WriteLine(
+                $"HTTP Status: {(int)ex.StatusCode}");
 
             Console.ResetColor();
-
-            Console.WriteLine($"Repository: {owner}/{repo}");
-            Console.WriteLine("Target:     README.md");
-            Console.WriteLine($"Commit:     {commitMessage}");
-
-            Console.WriteLine("==============================================");
-
-            Console.Write("\nCreate README.md? [y/N]: ");
-
-            string? answer = Console.ReadLine();
-
-            if (!string.Equals(
-                answer?.Trim(),
-                "y",
-                StringComparison.OrdinalIgnoreCase))
-            {
-                Console.WriteLine("[Auto-fix] Operation cancelled.");
-
-                return;
-            }
         }
     }
 }

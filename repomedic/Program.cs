@@ -900,6 +900,20 @@ namespace repomedic
                     UnlockAchievement("Selective Surgeon", isPro);
                 }
 
+                // AUTO-FIX: Create README.
+                if (!isPro && !skipReadme && !hasREADME)
+                {
+                    Console.WriteLine("\n[Auto-fix] README is missing!");
+
+                    var autoFixService = new AutoFixService(github, themeColor);
+
+                    await autoFixService.CreateReadmeAsync(
+                        owner,
+                        repo,
+                        config.SearchPaths.ToArray(),
+                        "Add README");
+                }
+
                 // AUTO-FIX: Create selected LICENSE.
                 if (!isPro && !skipLicence && !hasLICENSE)
                 {
