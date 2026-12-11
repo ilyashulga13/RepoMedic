@@ -1,7 +1,6 @@
 
 using Octokit;
 using repomedic.Services;
-using System.ComponentModel;
 using System.Text.Json;
 
 namespace repomedic
@@ -16,13 +15,14 @@ namespace repomedic
         public bool SkipDescription { get; set; } = false;
         public bool SkipSecurity { get; set; } = false;
         public bool SkipCodeOfConduct { get; set; } = false;
+
         public string? LicenseType { get; set; } = null;
+        public string? ReadmeTemplate { get; set; } = null;
 
         public List<string> SearchPaths { get; set; } =
             new() { "", ".github", "docs" };
 
         public string ConsoleColor { get; set; } = "Cyan";
-
         public string CommitMessage { get; set; } = "Add license";
     }
 
@@ -34,6 +34,13 @@ namespace repomedic
             new() { "", ".github", "docs" };
 
         private static ConsoleColor themeColor = ConsoleColor.Cyan;
+
+        private static readonly string[] allowedReadmeTemplates =
+        {
+            "Basic",
+            "OpenSource",
+            "Professional"
+        };
 
         private static ConsoleColor GetCustomColor(RepoMedicConfig config)
         {
@@ -159,37 +166,84 @@ namespace repomedic
         {
             string[] licenses =
             {
-                "MIT",
+                 "MIT",
                 "Apache-2.0",
                 "GPL-3.0",
                 "BSD-3-Clause",
                 "ISC"
             };
 
-            Console.WriteLine("\nAvailable licenses:");
-
-            for (int i = 0; i < licenses.Length; i++)
+            while (true)
             {
-                Console.WriteLine($"[{i + 1}] {licenses[i]}");
+                Console.WriteLine("\nAvailable licenses:");
+
+                for (int i = 0; i < licenses.Length; i++)
+                {
+                    Console.WriteLine($"[{i + 1}] {licenses[i]}");
+                }
+
+                Console.Write("\nChoose license [1-5] (Enter to cancel): ");
+
+                string? input = Console.ReadLine()?.Trim();
+
+                if (string.IsNullOrWhiteSpace(input))
+                    return null;
+
+                if (int.TryParse(input, out int choice)
+                    && choice >= 1
+                    && choice <= licenses.Length)
+                {
+                    return licenses[choice - 1];
+                }
+
+                Console.WriteLine(
+                    "[WARNING] Invalid selection. Please choose a number from 1 to 5.");
             }
+        }
 
-            Console.Write("\nChoose license [1-5] (Enter to cancel): ");
+        private static string SelectReadmeTemplate()
+        {
+            while (true)
+            {
+                Console.WriteLine("\nSelect README template:");
+                Console.WriteLine("[1] Basic");
+                Console.WriteLine("[2] OpenSource");
+                Console.WriteLine("[3] Professional");
 
-            string? input = Console.ReadLine();
+                Console.Write("Your choice [1-3, default: 1]: ");
 
-            if (string.IsNullOrWhiteSpace(input))
+                string? choice = Console.ReadLine()?.Trim();
+
+                switch (choice)
+                {
+                    case "":
+                    case "1":
+                        return "Basic";
+
+                    case "2":
+                        return "OpenSource";
+
+                    case "3":
+                        return "Professional";
+
+                    default:
+                        Console.WriteLine(
+                            "[WARNING] Invalid selection. Please choose 1, 2 or 3.");
+                        break;
+                }
+            }
+        }
+
+        private static string? ValidateReadmeTemplate(string? template)
+        {
+            if (string.IsNullOrWhiteSpace(template))
                 return null;
 
-            if (int.TryParse(input, out int choice)
-                && choice >= 1
-                && choice <= licenses.Length)
-            {
-                return licenses[choice - 1];
-            }
-
-            Console.WriteLine("[Auto-fix] Invalid license selection.");
-
-            return null;
+            return allowedReadmeTemplates.FirstOrDefault(
+                allowed => string.Equals(
+                    allowed,
+                    template.Trim(),
+                    StringComparison.OrdinalIgnoreCase));
         }
 
         private static async Task<bool> FileExists(
@@ -326,19 +380,26 @@ namespace repomedic
             {
                 var licenseService = new LicenseTemplateService();
 
-                string[] availableLicenses = licenseService.GetAvailableLicenses();
+                string[] availableLicenses =
+                    licenseService.GetAvailableLicenses();
 
                 foreach (var licenseType in availableLicenses)
                 {
-                    bool requiresCopyrightHolder = licenseService.RequiresCopyrightHolder(licenseType);
+                    bool requiresCopyrightHolder =
+                        licenseService.RequiresCopyrightHolder(licenseType);
 
-                    string? copyrightHolder = requiresCopyrightHolder ? "2bytes" : null;
+                    string? copyrightHolder =
+                        requiresCopyrightHolder ? "2bytes" : null;
 
-                    string licenseContent = licenseService.GenerateLicense(licenseType, copyrightHolder);
+                    string licenseContent =
+                        licenseService.GenerateLicense(
+                            licenseType,
+                            copyrightHolder);
 
                     if (string.IsNullOrWhiteSpace(licenseContent))
                     {
-                        Console.WriteLine("FAIL: Generate license");
+                        Console.WriteLine(
+                            $"FAIL: Generate license: {licenseType}");
                     }
                     else
                     {
@@ -387,8 +448,6 @@ namespace repomedic
                             new List<string>(defaultPaths);
                     }
 
-                    config.CommitMessage ??= "Add license";
-
                     if (!isPro)
                     {
                         Console.ForegroundColor = ConsoleColor.DarkGray;
@@ -412,6 +471,24 @@ namespace repomedic
             }
 
             themeColor = GetCustomColor(config);
+
+            // Validate README template from configuration.
+            string? configuredReadmeTemplate =
+                ValidateReadmeTemplate(config.ReadmeTemplate);
+
+            if (!string.IsNullOrWhiteSpace(config.ReadmeTemplate)
+                && configuredReadmeTemplate == null)
+            {
+                Console.ForegroundColor = ConsoleColor.Yellow;
+
+                Console.WriteLine(
+                    $"[WARNING] Unknown README template: {config.ReadmeTemplate}");
+
+                Console.WriteLine(
+                    "[WARNING] Interactive selection will be used instead.");
+
+                Console.ResetColor();
+            }
 
             if (args.Contains("--help") || args.Contains("-h"))
             {
@@ -603,6 +680,11 @@ namespace repomedic
                     {
                         Credentials = new Credentials(token)
                     };
+
+                // One AutoFixService instance for this repository.
+                var autoFixService = new AutoFixService(
+                    github,
+                    themeColor);
 
                 Repository repoInfo;
 
@@ -903,23 +985,33 @@ namespace repomedic
                 // AUTO-FIX: Create README.
                 if (!isPro && !skipReadme && !hasREADME)
                 {
-                    Console.WriteLine("\n[Auto-fix] README is missing!");
+                    Console.WriteLine(
+                        "\n[Auto-fix] README is missing!");
 
-                    var autoFixService = new AutoFixService(github, themeColor);
+                    string readmeTemplate =
+                        configuredReadmeTemplate
+                        ?? SelectReadmeTemplate();
+
+                    if (configuredReadmeTemplate != null)
+                    {
+                        Console.WriteLine(
+                            $"[Auto-fix] Using configured README template: {readmeTemplate}");
+                    }
 
                     await autoFixService.CreateReadmeAsync(
                         owner,
                         repo,
                         config.SearchPaths.ToArray(),
-                        "Add README");
+                        "Add README",
+                        readmeTemplate);
                 }
 
                 // AUTO-FIX: Create selected LICENSE.
                 if (!isPro && !skipLicence && !hasLICENSE)
                 {
-                    Console.WriteLine("\n[Auto-fix] LICENSE is missing!");
+                    Console.WriteLine(
+                        "\n[Auto-fix] LICENSE is missing!");
 
-                    // 1. Get license type from config or ask the user.
                     string? selectedLicense = config.LicenseType;
 
                     if (string.IsNullOrWhiteSpace(selectedLicense))
@@ -934,20 +1026,23 @@ namespace repomedic
 
                     if (selectedLicense == null)
                     {
-                        Console.WriteLine("[Auto-fix] Operation cancelled.");
+                        Console.WriteLine(
+                            "[Auto-fix] Operation cancelled.");
                     }
                     else
                     {
                         try
                         {
-                            var licenseService = new LicenseTemplateService();
+                            var licenseService =
+                                new LicenseTemplateService();
 
-                            // 2. Check whether copyright holder is required.
                             string? copyrightHolder = null;
 
-                            if (licenseService.RequiresCopyrightHolder(selectedLicense))
+                            if (licenseService.RequiresCopyrightHolder(
+                                selectedLicense))
                             {
                                 Console.Write("\nCopyright holder: ");
+
                                 copyrightHolder = Console.ReadLine();
 
                                 if (string.IsNullOrWhiteSpace(copyrightHolder))
@@ -957,8 +1052,6 @@ namespace repomedic
                                 }
                                 else
                                 {
-                                    var autoFixService = new AutoFixService(github, themeColor);
-
                                     await autoFixService.CreateLicenseAsync(
                                         owner,
                                         repo,
@@ -970,9 +1063,6 @@ namespace repomedic
                             }
                             else
                             {
-                                // GPL-3.0 does not require a copyright holder.
-                                var autoFixService = new AutoFixService(github, themeColor);
-
                                 await autoFixService.CreateLicenseAsync(
                                     owner,
                                     repo,
@@ -989,7 +1079,6 @@ namespace repomedic
                         }
                     }
                 }
-
 
                 if (isPro)
                 {

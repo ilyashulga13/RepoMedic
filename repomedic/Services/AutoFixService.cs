@@ -167,7 +167,8 @@ namespace repomedic.Services
             string owner,
             string repo,
             string[] searchPaths,
-            string? commitMessage)
+            string? commitMessage,
+            string readmeTemplate)
         {
             if (string.IsNullOrWhiteSpace(owner) ||
                 string.IsNullOrWhiteSpace(repo))
@@ -195,10 +196,32 @@ namespace repomedic.Services
                     }
                 }
 
+                string[] allowedTemplates =
+                {
+                    "Basic",
+                    "OpenSource",
+                    "Professional"
+                };
+
+                string? selectedTemplate = allowedTemplates.FirstOrDefault(
+                    template => string.Equals(
+                        template,
+                        readmeTemplate?.Trim(),
+                        StringComparison.OrdinalIgnoreCase));
+
+                if (selectedTemplate == null)
+                {
+                    Console.WriteLine(
+                        "[Auto-fix] Unknown README template!");
+
+                    return;
+                }
+
                 string templatePath = Path.Combine(
                     AppContext.BaseDirectory,
                     "Templates",
-                    "README.md");
+                    "README",
+                    $"{readmeTemplate}.md");
 
                 if (!File.Exists(templatePath))
                 {
@@ -233,7 +256,7 @@ namespace repomedic.Services
 
                 Console.WriteLine($"Repository: {owner}/{repo}");
                 Console.WriteLine($"Target: {targetPath}");
-                Console.WriteLine($"Template: {templatePath}");
+                Console.WriteLine($"Template: {selectedTemplate}");
                 Console.WriteLine($"Commit message: {message}");
 
                 Console.WriteLine();

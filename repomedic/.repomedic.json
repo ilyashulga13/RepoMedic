@@ -7,16 +7,17 @@
     "SkipDescription": false,
     "SkipSecurity": false,
     "SkipCodeOfConduct": false,
-    "SearchPaths": [ "", ".github", "docs" ],
+
+    "SearchPaths": [
+        "",
+        ".github",
+        "docs"
+    ],
+
     "ConsoleColor": "Magenta",
 
-    {
-        "LicenseType": "Apache-2.0",
-        "CommitMessage": "Add Apache 2.0 License",
-        "SearchPaths": [
-            "",
-            ".github",
-            "docs"
-        ]
-    }
+    "LicenseType": null,
+    "CommitMessage": null,
+
+    "ReadmeTemplate": null
 }
