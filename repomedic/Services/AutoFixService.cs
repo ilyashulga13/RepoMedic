@@ -7,6 +7,7 @@ namespace repomedic.Services
     {
         private readonly GitHubClient _github;
         private readonly LicenseTemplateService _licenseTemplateService;
+        private readonly ConsoleColor _themeColor;
 
         private static readonly string[] LicenseFileNames =
         {
@@ -15,12 +16,13 @@ namespace repomedic.Services
             "LICENSE.txt"
         };
 
-        public AutoFixService(GitHubClient github)
+        public AutoFixService(GitHubClient github, ConsoleColor themeColor)
         {
             _github = github
                 ?? throw new ArgumentNullException(nameof(github));
 
             _licenseTemplateService = new LicenseTemplateService();
+            _themeColor = themeColor;
         }
 
         public async Task CreateLicenseAsync(
@@ -32,25 +34,21 @@ namespace repomedic.Services
             string commitMessage)
         {
             if (string.IsNullOrWhiteSpace(owner))
-                throw new ArgumentException(
-                    "Repository owner cannot be empty.",
+                throw new ArgumentException("Repository owner cannot be empty.",
                     nameof(owner));
 
             if (string.IsNullOrWhiteSpace(repo))
-                throw new ArgumentException(
-                    "Repository name cannot be empty.",
+                throw new ArgumentException("Repository name cannot be empty.",
                     nameof(repo));
 
             if (string.IsNullOrWhiteSpace(licenseType))
-                throw new ArgumentException(
-                    "License type cannot be empty.",
+                throw new ArgumentException("License type cannot be empty.",
                     nameof(licenseType));
 
             searchPaths ??= Array.Empty<string>();
 
             // 1. Check whether a LICENSE file already exists.
-            Console.WriteLine(
-                "\n[Auto-fix] Checking existing LICENSE files...");
+            Console.WriteLine("\n[Auto-fix] Checking existing LICENSE files...");
 
             var pathsToCheck = searchPaths
                 .Where(path => path != null)
@@ -80,11 +78,9 @@ namespace repomedic.Services
                             repo,
                             path);
 
-                        Console.WriteLine(
-                            $"[Auto-fix] LICENSE already exists: {path}");
+                        Console.WriteLine($"[Auto-fix] LICENSE already exists: {path}");
 
-                        Console.WriteLine(
-                            "[Auto-fix] No changes were made.");
+                        Console.WriteLine("[Auto-fix] No changes were made.");
 
                         return;
                     }
@@ -108,25 +104,20 @@ namespace repomedic.Services
             }
 
             // 4. Show the planned operation.
-            Console.WriteLine(
-                "\n==============================================");
+            Console.WriteLine("\n==============================================");
 
-            Console.WriteLine(
-                "             REPOMEDIC AUTO-FIX");
+            Console.WriteLine("             REPOMEDIC AUTO-FIX");
 
-            Console.WriteLine(
-                "==============================================");
+            Console.WriteLine("==============================================");
 
             Console.WriteLine($"Repository: {owner}/{repo}");
             Console.WriteLine($"License:    {licenseType}");
             Console.WriteLine("Target:     LICENSE");
             Console.WriteLine($"Commit:     {commitMessage}");
 
-            Console.WriteLine(
-                "==============================================");
+            Console.WriteLine("==============================================");
 
-            Console.Write(
-                "\nCreate this file? [y/N]: ");
+            Console.Write("\nCreate this file? [y/N]: ");
 
             string? answer = Console.ReadLine();
 
@@ -135,8 +126,7 @@ namespace repomedic.Services
                 "y",
                 StringComparison.OrdinalIgnoreCase))
             {
-                Console.WriteLine(
-                    "[Auto-fix] Operation cancelled.");
+                Console.WriteLine("[Auto-fix] Operation cancelled.");
 
                 return;
             }
@@ -156,8 +146,7 @@ namespace repomedic.Services
 
                 Console.ForegroundColor = ConsoleColor.Green;
 
-                Console.WriteLine(
-                    "\n[Auto-fix] LICENSE successfully created!");
+                Console.WriteLine("\n[Auto-fix] LICENSE successfully created!");
 
                 Console.ResetColor();
             }
@@ -165,8 +154,7 @@ namespace repomedic.Services
             {
                 Console.ForegroundColor = ConsoleColor.Red;
 
-                Console.WriteLine(
-                    $"\n[Auto-fix] GitHub API error: {ex.Message}");
+                Console.WriteLine($"\n[Auto-fix] GitHub API error: {ex.Message}");
 
                 Console.ResetColor();
             }
@@ -181,31 +169,26 @@ namespace repomedic.Services
         {
             if (string.IsNullOrWhiteSpace(owner))
             {
-                throw new ArgumentException(
-                    "Repository owner cannot be empty.",
+                throw new ArgumentException("Repository owner cannot be empty.",
                     nameof(owner));
             }
 
             if (string.IsNullOrWhiteSpace(repo))
             {
-                throw new ArgumentException(
-                    "Repository name cannot be empty.",
+                throw new ArgumentException("Repository name cannot be empty.",
                     nameof(repo));
             }
 
             searchPaths ??= Array.Empty<string>();
 
             // 1. Display Auto-fix header.
-            Console.ForegroundColor = ConsoleColor.Cyan;
+            Console.ForegroundColor = _themeColor;
 
-            Console.WriteLine(
-                "\n==============================================");
+            Console.WriteLine("\n==============================================");
 
-            Console.WriteLine(
-                "             REPOMEDIC AUTO-FIX");
+            Console.WriteLine("             REPOMEDIC AUTO-FIX");
 
-            Console.WriteLine(
-                "==============================================");
+            Console.WriteLine("==============================================");
 
             Console.ResetColor();
 
@@ -214,12 +197,10 @@ namespace repomedic.Services
             Console.WriteLine("Target:     README.md");
             Console.WriteLine($"Commit:     {commitMessage}");
 
-            Console.WriteLine(
-                "==============================================");
+            Console.WriteLine("==============================================");
 
             // 2. Prepare search paths.
-            Console.WriteLine(
-                "\n[Auto-fix] Checking existing README files...");
+            Console.WriteLine("\n[Auto-fix] Checking existing README files...");
 
             var pathsToCheck = searchPaths
                 .Where(path => path != null)
@@ -250,11 +231,9 @@ namespace repomedic.Services
 
                     Console.ForegroundColor = ConsoleColor.Yellow;
 
-                    Console.WriteLine(
-                        $"\n[Auto-fix] README already exists: {path}");
+                    Console.WriteLine($"\n[Auto-fix] README already exists: {path}");
 
-                    Console.WriteLine(
-                        "[Auto-fix] No changes were made.");
+                    Console.WriteLine("[Auto-fix] No changes were made.");
 
                     Console.ResetColor();
 
@@ -269,14 +248,73 @@ namespace repomedic.Services
             // 4. README was not found.
             Console.ForegroundColor = ConsoleColor.Green;
 
-            Console.WriteLine(
-                "\n[Auto-fix] README not found.");
+            Console.WriteLine("\n[Auto-fix] README not found.");
 
-            Console.WriteLine(
-                "[Auto-fix] Ready to create README.");
+            Console.WriteLine("[Auto-fix] Ready to create README.");
 
             Console.ResetColor();
-        }
 
+            string templatePath = Path.Combine(AppContext.BaseDirectory, "Templates", "README.md");
+
+            if (!File.Exists(templatePath))
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+
+                Console.WriteLine("[System Error] README template not found!");
+
+                Console.ResetColor();
+
+                return;
+            }
+
+            string readmeContent = File.ReadAllText(templatePath);
+
+            if (string.IsNullOrWhiteSpace(readmeContent))
+            {
+                Console.ForegroundColor = ConsoleColor.Red;
+
+                Console.WriteLine(
+                    "\n[System Error] README template is empty!");
+
+                Console.ResetColor();
+
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(commitMessage))
+            {
+                commitMessage = "Add README";
+            }
+
+            Console.ForegroundColor = _themeColor;
+
+            Console.WriteLine("\n==============================================");
+
+            Console.WriteLine("             README AUTO-FIX");
+
+            Console.WriteLine("==============================================");
+
+            Console.ResetColor();
+
+            Console.WriteLine($"Repository: {owner}/{repo}");
+            Console.WriteLine("Target:     README.md");
+            Console.WriteLine($"Commit:     {commitMessage}");
+
+            Console.WriteLine("==============================================");
+
+            Console.Write("\nCreate README.md? [y/N]: ");
+
+            string? answer = Console.ReadLine();
+
+            if (!string.Equals(
+                answer?.Trim(),
+                "y",
+                StringComparison.OrdinalIgnoreCase))
+            {
+                Console.WriteLine("[Auto-fix] Operation cancelled.");
+
+                return;
+            }
+        }
     }
 }

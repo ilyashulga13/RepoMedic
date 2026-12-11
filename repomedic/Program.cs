@@ -943,7 +943,7 @@ namespace repomedic
                                 }
                                 else
                                 {
-                                    var autoFixService = new AutoFixService(github);
+                                    var autoFixService = new AutoFixService(github, themeColor);
 
                                     await autoFixService.CreateLicenseAsync(
                                         owner,
@@ -957,7 +957,7 @@ namespace repomedic
                             else
                             {
                                 // GPL-3.0 does not require a copyright holder.
-                                var autoFixService = new AutoFixService(github);
+                                var autoFixService = new AutoFixService(github, themeColor);
 
                                 await autoFixService.CreateLicenseAsync(
                                     owner,
