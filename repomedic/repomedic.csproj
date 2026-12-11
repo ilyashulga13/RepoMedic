@@ -37,4 +37,10 @@
 		</None>
 	</ItemGroup>
 
+	<ItemGroup>
+		<EmbeddedResource Include="Templates\LICENSE\*.txt">
+			<LogicalName>repomedic.Templates.LICENSE.%(Filename)%(Extension)</LogicalName>
+		</EmbeddedResource>
+	</ItemGroup>
+
 </Project>

@@ -221,7 +221,7 @@ namespace repomedic.Services
                     AppContext.BaseDirectory,
                     "Templates",
                     "README",
-                    $"{readmeTemplate}.md");
+                    $"{selectedTemplate}.md");
 
                 if (!File.Exists(templatePath))
                 {
@@ -343,8 +343,7 @@ namespace repomedic.Services
             }
         }
 
-        private static string[] NormalizeSearchPaths(
-            string[]? searchPaths)
+        private static string[] NormalizeSearchPaths(string[]? searchPaths)
         {
             var paths = (searchPaths ?? Array.Empty<string>())
                 .Where(path => !string.IsNullOrWhiteSpace(path))
@@ -352,11 +351,7 @@ namespace repomedic.Services
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            // Always check the repository root.
-            if (!paths.Any(string.IsNullOrEmpty))
-            {
-                paths.Insert(0, "");
-            }
+            paths.Insert(0, "");
 
             return paths.ToArray();
         }
