@@ -1,179 +1,236 @@
-# RepoMedic
 
-[![Version](https://img.shields.io/badge/Release-v1.4.0_Nebula-purple?style=for-the-badge)](https://github.com/ilyashulga13/RepoMedic/releases)
-<br />
+# RepoMedic ✦ Quasar
 
-[![NuGet](https://img.shields.io/nuget/v/RepoMedic.svg)](https://www.nuget.org/packages/RepoMedic)
-[![Publish to NuGet](https://github.com/ilyashulga13/RepoMedic/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/ilyashulga13/RepoMedic/actions/workflows/publish.yml?branch=main)
+**A GitHub repository health checker and auto-fix CLI built with C# and .NET 8.**
 
-> [!NOTE]
-> The upcoming **v1.5.0** update is delayed. Thank you for your patience!
+RepoMedic analyzes GitHub repositories, evaluates their open-source readiness, calculates a health score out of 100, and helps fix missing files directly through the GitHub API.
 
-RepoMedic is a simple and fast CLI tool written in C# that checks the health of your GitHub repository. It verifies if your project has the essential files and settings needed for open-source development and gives it a score out of 100.
+![Version](https://img.shields.io/badge/version-1.5.0-purple)
+![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-## Why use RepoMedic?
+---
 
-When starting a new project, it is easy to forget the small but crucial details that make a repository look professional. RepoMedic automates this check. It acts like a doctor for your repository, telling you exactly what is missing and how to fix it before you share your project with the world.
+## ✨ Features
 
-## Features
+### Repository Diagnostics
+RepoMedic checks your repository for:
 
-- Checks for `README.md`, `.gitignore`, and `LICENSE` (supports `LICENSE`, `LICENSE.md`, `LICENSE.txt`).
-- Checks if GitHub Actions are set up (in the `.github/workflows` folder).
-- Checks for `CONTRIBUTING.md` and Repository Description.
-- Checks for `SECURITY.md` and `CODE_OF_CONDUCT.md`.
-- **Flexible:** Skip checks using interactive prompts, command-line flags, or a `.repomedic.json` configuration file.
-- **Customizable:** Configure file search paths and console colors using `.repomedic.json`.
-- **Interactive:** Check multiple repositories without restarting the program.
-- Gives a final "Doctor's Verdict" based on your score.
-- **Pro Mode (`--pro`, `--silent`, `--quiet`):** Designed for CI/CD pipelines. Disables interactive prompts and returns a non-zero exit code if the score is below 50.
-- **Achievements System:** Unlock special achievements for your activity. View them using `--achievements` or `-a`.
-- **Command-line shortcuts:** Access help using `--help` or `-h`.
+- README.md
+- LICENSE
+- .gitignore
+- GitHub Actions workflows
+- CONTRIBUTING.md
+- Repository description
+- SECURITY.md
+- CODE_OF_CONDUCT.md
 
-## Installation
+Each check contributes to an overall repository health score from 0 to 100.
 
-Make sure you have the [.NET SDK](https://dotnet.microsoft.com/download) installed. Then open your terminal and run:
+### 🛠️ Auto-fix Center
 
-    dotnet tool install --global RepoMedic
+Missing files? RepoMedic can help you create them directly in your GitHub repository.
 
-## Updating
+- Generate README files using different templates.
+- Create LICENSE files using multiple license types.
+- Delete repository files through the GitHub API.
+- Search for existing files in configurable directories.
+- Confirm potentially destructive operations before applying changes.
 
-To update RepoMedic to the latest version, run:
+### 📄 Templates
 
-    dotnet tool update --global RepoMedic
+**README templates:**
+- Basic
+- OpenSource
+- Professional
 
-## Usage
+**LICENSE templates:**
+- MIT
+- Apache-2.0
+- GPL-3.0
+- BSD-3-Clause
+- ISC
 
-Once installed, simply run:
+### ⚙️ Configuration
 
-    repomedic
+Customize RepoMedic using `.repomedic.json`.
 
-You can also pass a repository directly:
+Available settings include:
 
-    repomedic owner/repo
+- Skip individual repository checks.
+- Configure file search paths.
+- Choose a default README template.
+- Choose a default license.
+- Customize commit messages.
+- Change console colors.
 
-Or use a GitHub URL:
+### 📊 JSON Output
 
-    repomedic https://github.com/owner/repo
+Use `--json` to receive structured output suitable for scripts and automation.
 
-### Command-line options
+Example:
 
-| Command | Description |
-|---|---|
-| `--help`, `-h` | Display the help menu |
-| `--achievements`, `-a` | Display unlocked achievements |
-| `--pro` | Enable Pro Mode |
-| `--silent`, `--quiet` | Run without interactive prompts |
-| `--skip-readme` | Skip the README check |
-| `--skip-license` | Skip the LICENSE check |
+```bash
+repomedic owner/repo --json
+```
 
-### Pro Mode
+Example response:
 
-For CI/CD pipelines, you can pass arguments directly:
+```json
+{
+  "repository": "owner/repo",
+  "score": 87,
+  "readme": true,
+  "license": true,
+  "gitignore": true,
+  "actions": false,
+  "contributing": true,
+  "description": true,
+  "security": true,
+  "codeOfConduct": true
+}
+```
 
-    repomedic --pro owner/repo
+Skipped checks are represented by `null`.
 
-Pro Mode uses the `GITHUB_TOKEN` environment variable for authentication. It disables interactive prompts and returns an exit code based on the repository's score.
+### 🏆 Achievements
 
-## Configuration
+Unlock achievements as you use RepoMedic:
 
-RepoMedic supports a `.repomedic.json` configuration file that allows you to customize checks, file search paths, and console colors.
+- Perfect Health
+- Ghost Repo
+- Selective Surgeon
+- Silent Assassin
 
-Example configuration:
+---
 
-    {
-      "SkipReadme": false,
-      "SkipLicense": false,
-      "SkipGitignore": false,
-      "SkipActions": false,
-      "SkipContributing": false,
-      "SkipDescription": false,
-      "SkipSecurity": false,
-      "SkipCodeOfConduct": false,
-      "SearchPaths": ["", ".github", "docs"],
-      "ConsoleColor": "Magenta"
-    }
+## 🚀 Installation
 
-### Configuration options
+Install RepoMedic as a global .NET tool:
 
-| Option | Description |
-|---|---|
-| `SkipReadme` | Skip the README check |
-| `SkipLicense` | Skip the LICENSE check |
-| `SkipGitignore` | Skip the .gitignore check |
-| `SkipActions` | Skip the GitHub Actions check |
-| `SkipContributing` | Skip the CONTRIBUTING.md check |
-| `SkipDescription` | Skip the repository description check |
-| `SkipSecurity` | Skip the SECURITY.md check |
-| `SkipCodeOfConduct` | Skip the CODE_OF_CONDUCT.md check |
-| `SearchPaths` | Customize the directories where files are searched |
-| `ConsoleColor` | Customize the console theme color |
+```bash
+dotnet tool install --global RepoMedic
+```
 
-The configuration file is optional. RepoMedic uses its default settings if the file is missing.
+Update an existing installation:
 
-## Example
+```bash
+dotnet tool update --global RepoMedic
+```
 
-    Checking: owner/repo
+---
 
-    Checking repository...
+## 💻 Usage
 
-    [OK] README.md found!
-    [OK] .gitignore found!
-    [OK] LICENSE found!
-    [OK] GitHub Actions found!
-    [OK] CONTRIBUTING.md found!
-    [OK] Repository Description found!
-    [OK] SECURITY.md found!
-    [OK] CODE_OF_CONDUCT.md found!
+### Interactive mode
 
-    ----------------------------------------
-    Your score: 100/100
-    PERFECT! Your repository is in ideal health!
+```bash
+repomedic
+```
 
-### How the Scoring Works
+Opens the main menu.
 
-RepoMedic checks 8 repository health indicators:
+### Check a repository
 
-- **README.md**
-- **.gitignore**
-- **LICENSE**
-- **GitHub Actions**
-- **CONTRIBUTING.md**
-- **Repository Description**
-- **SECURITY.md**
-- **CODE_OF_CONDUCT.md**
+```bash
+repomedic owner/repo
+```
 
-Each check contributes to the final score. If you skip checks using configuration or supported options, the score is recalculated dynamically.
+### Silent mode
 
-## Why should I use a token?
+```bash
+repomedic owner/repo --pro
+```
 
-Without a token, GitHub allows 60 API requests per hour. By providing a Personal Access Token (PAT), the limit increases to up to 5000 requests per hour.
+### Skip individual checks
 
-The token is not saved anywhere; it is only used for the current session, unless you explicitly configure your environment to provide it.
+```bash
+repomedic owner/repo --skip-readme
+repomedic owner/repo --skip-license
+```
 
-## Build from source
+### JSON output
 
-If you want to test the code or contribute:
+```bash
+repomedic owner/repo --json
+```
 
-1. Clone the repository:
+### Other commands
 
-       git clone https://github.com/ilyashulga13/RepoMedic.git
+```bash
+repomedic --help
+repomedic --achievements
+```
 
-2. Go to the project folder:
+---
 
-       cd RepoMedic
+## 🔐 GitHub Token
 
-3. Run the application:
+RepoMedic uses the GitHub API to inspect and modify repositories.
 
-       dotnet run
+Without a token, public repository checks can be performed subject to GitHub's unauthenticated API rate limits.
 
-## Contributing
+For authenticated access, configure the `GITHUB_TOKEN` environment variable.
 
-I'm still learning, so any help is awesome! If you have ideas, bug reports, or improvements, feel free to open an Issue or send a Pull Request.
+**PowerShell:**
 
-## About me
+```powershell
+$env:GITHUB_TOKEN = "YOUR_GITHUB_TOKEN"
+```
 
-Hey! I'm Ilya, a developer learning C#. I built this tool to practice programming and help developers improve their repositories. I'm constantly updating it, so let me know what you think!
+For Auto-fix operations, the token needs appropriate repository permissions, including Contents: Read and Write.
 
-## License
+Never commit your token or share it publicly.
 
-This project uses the MIT License. You can read the details in the [LICENSE](LICENSE) file.
+---
+
+## 📝 Configuration Example
+
+Create a `.repomedic.json` file in the working directory:
+
+```json
+{
+  "SkipReadme": false,
+  "SkipLicense": false,
+  "SkipGitignore": false,
+  "SkipActions": false,
+  "SkipContributing": false,
+  "SkipDescription": false,
+  "SkipSecurity": false,
+  "SkipCodeOfConduct": false,
+  "SearchPaths": ["", ".github", "docs"],
+  "ConsoleColor": "Magenta",
+  "LicenseType": null,
+  "CommitMessage": null,
+  "ReadmeTemplate": null
+}
+```
+
+---
+
+## 🧰 Built With
+
+- C#
+- .NET 8
+- Octokit
+- System.Text.Json
+- GitHub REST API
+
+---
+
+
+## 🤝 Contributing
+
+Contributions, bug reports, and feature suggestions are welcome!
+
+Feel free to open an issue or submit a pull request.
+
+---
+
+## 📜 License
+
+This project is licensed under the MIT License.
+
+---
+
+**RepoMedic — Give your repository a checkup.** ✦
