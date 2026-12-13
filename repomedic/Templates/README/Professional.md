@@ -1,4 +1,4 @@
-﻿# Project Name
+﻿# {{PROJECT_NAME}}
 
 > A concise tagline describing the project's purpose.
 
@@ -38,7 +38,7 @@ List supported platforms, runtimes, tools, and external dependencies.
 Provide the steps required to obtain and install the project.
 
 ```bash
-git clone https://github.com/username/repository.git
+git clone {{REPOSITORY_URL}}
 cd repository
 ```
 

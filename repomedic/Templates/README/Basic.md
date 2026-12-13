@@ -1,4 +1,4 @@
-﻿# Project Name
+﻿# {{PROJECT_NAME}}
 
 A short description of what your project does and why it exists.
 
@@ -13,7 +13,7 @@ A short description of what your project does and why it exists.
 Clone the repository:
 
 ```bash
-git clone https://github.com/username/repository.git
+git clone {{REPOSITORY_URL}}
 cd repository
 ```
 

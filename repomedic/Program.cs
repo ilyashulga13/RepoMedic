@@ -487,6 +487,15 @@ namespace repomedic
 
         private static string? AskForToken()
         {
+            string? environmentToken =
+                Environment.GetEnvironmentVariable("GITHUB_TOKEN");
+
+            if (!string.IsNullOrWhiteSpace(environmentToken))
+            {
+                Console.WriteLine("[INFO] GitHub token loaded from environment.");
+                return environmentToken.Trim();
+            }
+
             Console.Write("\nGitHub token (Enter to skip): ");
 
             return Console.ReadLine()?.Trim();
@@ -578,39 +587,27 @@ namespace repomedic
             {
                 repository = await github.Repository.Get(owner, repo);
             }
-            catch (NotFoundException)
+            catch (NotFoundException ex)
             {
-                if (jsonOutput)
-                    WriteJsonError("Repository not found.");
-                else
-                    WriteError("Repository not found.");
-
+                PrintGitHubApiError(404, ex.Message, jsonOutput);
                 return null;
             }
-            catch (AuthorizationException)
+            catch (AuthorizationException ex)
             {
-                if (jsonOutput)
-                    WriteJsonError("GitHub authorization failed. Check your token.");
-                else
-                    WriteError("GitHub authorization failed. Check your token.");
-
+                PrintGitHubApiError(401, ex.Message, jsonOutput);
                 return null;
             }
-            catch (RateLimitExceededException)
+            catch (RateLimitExceededException ex)
             {
-                if (jsonOutput)
-                    WriteJsonError("GitHub API rate limit exceeded.");
-                else
-                    WriteError("GitHub API rate limit exceeded.");
-
+                PrintGitHubApiError(403, ex.Message, jsonOutput);
                 return null;
             }
             catch (ApiException ex)
             {
-                if (jsonOutput)
-                    WriteJsonError($"GitHub API error: {ex.Message}");
-                else
-                    WriteError($"GitHub API error: {ex.Message}");
+                PrintGitHubApiError(
+                    (int)ex.StatusCode,
+                    ex.Message,
+                    jsonOutput);
 
                 return null;
             }
@@ -745,7 +742,7 @@ namespace repomedic
                 ShowScore(score, isPro);
 
                 // Achievements.
-                if (score == 100)
+                if (total > 0 && score == 100)
                     UnlockAchievement("Perfect Health", isPro);
 
                 if (total == 0)
@@ -958,34 +955,33 @@ namespace repomedic
 
                 string? selectedLicense = GetConfiguredLicense();
 
-                if (selectedLicense == null)
-                    return;
-
-                var licenseService = new LicenseTemplateService();
-
-                string? copyrightHolder = null;
-
-                if (licenseService.RequiresCopyrightHolder(selectedLicense))
+                if (selectedLicense != null)
                 {
-                    Console.Write("Copyright holder: ");
-                    copyrightHolder = Console.ReadLine()?.Trim();
+                    var licenseService = new LicenseTemplateService();
 
-                    if (string.IsNullOrWhiteSpace(copyrightHolder))
+                    string? copyrightHolder = null;
+
+                    if (licenseService.RequiresCopyrightHolder(selectedLicense))
                     {
-                        WriteWarning(
-                            "Copyright holder is required. LICENSE creation cancelled.");
+                        Console.Write("Copyright holder: ");
+                        copyrightHolder = Console.ReadLine()?.Trim();
 
-                        return;
+                        if (string.IsNullOrWhiteSpace(copyrightHolder))
+                        {
+                            WriteWarning(
+                                "Copyright holder is required. LICENSE creation cancelled.");
+                            return;
+                        }
                     }
-                }
 
-                await autoFixService.CreateLicenseAsync(
-                    owner,
-                    repo,
-                    selectedLicense,
-                    copyrightHolder,
-                    config.SearchPaths.ToArray(),
-                    config.CommitMessage);
+                    await autoFixService.CreateLicenseAsync(
+                        owner,
+                        repo,
+                        selectedLicense,
+                        copyrightHolder,
+                        config.SearchPaths.ToArray(),
+                        config.CommitMessage);
+                }
             }
         }
 
@@ -1011,17 +1007,25 @@ namespace repomedic
             }
             catch (NotFoundException)
             {
-                WriteError("Repository not found.");
+                WriteError("Repository not found. Check the owner and repository name.");
                 return;
             }
-            catch (AuthorizationException)
+            catch (AuthorizationException ex)
             {
-                WriteError("GitHub authorization failed.");
+                PrintGitHubApiError(401, ex.Message);
+                return;
+            }
+            catch (RateLimitExceededException ex)
+            {
+                PrintGitHubApiError(403, ex.Message);
                 return;
             }
             catch (ApiException ex)
             {
-                WriteError($"GitHub API error: {ex.Message}");
+                PrintGitHubApiError(
+                    (int)ex.StatusCode,
+                    ex.Message);
+
                 return;
             }
 
@@ -1030,6 +1034,7 @@ namespace repomedic
             Console.WriteLine("[1] Create README");
             Console.WriteLine("[2] Create LICENSE");
             Console.WriteLine("[3] Create both");
+            Console.WriteLine("[4] Delete file");
             Console.WriteLine("[0] Cancel");
             Console.Write("\nSelect an option: ");
 
@@ -1086,10 +1091,32 @@ namespace repomedic
                 }
             }
 
-            if (choice == "0")
+            if (choice == "4")
+            {
+                Console.Write("\nEnter file path to delete: ");
+
+                string? filePath = Console.ReadLine()?.Trim();
+
+                if (string.IsNullOrWhiteSpace(filePath))
+                {
+                    WriteWarning("File path was not provided.");
+                    return;
+                }
+
+                await autoFixService.DeleteFileAsync(
+                    owner,
+                    repo,
+                    filePath,
+                    config.CommitMessage);
+            }
+            else if (choice == "0")
+            {
                 WriteWarning("Auto-fix cancelled.");
+            }
             else if (choice != "1" && choice != "2" && choice != "3")
+            {
                 WriteWarning("Unknown option.");
+            }
         }
 
         // ==========================================
@@ -1622,6 +1649,51 @@ namespace repomedic
         {
             Console.WriteLine("\nPress Enter to continue...");
             Console.ReadLine();
+        }
+
+        private static void PrintGitHubApiError(
+            int statusCode,
+            string message,
+            bool jsonOutput = false)
+        {
+            string errorMessage = statusCode switch
+            {
+                401 =>
+                    "GitHub rejected the authentication credentials. Check your token.",
+
+                403 =>
+                    "Access forbidden. Check token permissions, repository access or API rate limits.",
+
+                404 =>
+                    "Repository or requested resource was not found.",
+
+                409 =>
+                    "Conflict. Refresh the repository state and try again.",
+
+                422 =>
+                    "GitHub could not process the request. Check the request parameters.",
+
+                429 =>
+                    "GitHub API rate limit exceeded. Wait before trying again.",
+
+                _ =>
+                    $"Unexpected GitHub API error (HTTP {statusCode})."
+            };
+
+            if (jsonOutput)
+            {
+                WriteJsonError(errorMessage);
+                return;
+            }
+
+            Console.ForegroundColor = ConsoleColor.Red;
+
+            Console.WriteLine("\n========== GITHUB API ERROR ==========");
+            Console.WriteLine($"[{statusCode}] {errorMessage}");
+            Console.WriteLine($"Technical details: {message}");
+            Console.WriteLine("======================================");
+
+            Console.ResetColor();
         }
     }
 }

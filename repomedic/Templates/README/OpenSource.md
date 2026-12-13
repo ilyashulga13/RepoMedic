@@ -1,4 +1,4 @@
-﻿# Project Name
+﻿# {{PROJECT_NAME}}
 
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -28,7 +28,7 @@ List the tools, runtimes, or dependencies required to use the project.
 Clone the repository:
 
 ```bash
-git clone https://github.com/username/repository.git
+git clone {{REPOSITORY_URL}}
 cd repository
 ```
 
