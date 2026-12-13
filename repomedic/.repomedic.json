@@ -8,11 +8,7 @@
     "SkipSecurity": false,
     "SkipCodeOfConduct": false,
 
-    "SearchPaths": [
-        "",
-        ".github",
-        "docs"
-    ],
+    "SearchPaths": [ "", ".github", "docs" ],
 
     "ConsoleColor": "Magenta",
 

@@ -934,7 +934,7 @@ namespace repomedic
             {
                 Console.WriteLine("\n[Auto-fix] README is missing.");
 
-                string selectedTemplate =
+                string? selectedTemplate =
                     ValidateReadmeTemplate(config.ReadmeTemplate)
                     ?? SelectReadmeTemplate();
 
@@ -1046,7 +1046,7 @@ namespace repomedic
 
             if (choice == "1" || choice == "3")
             {
-                string template = SelectReadmeTemplate();
+                string? template = SelectReadmeTemplate();
 
                 if (!string.IsNullOrWhiteSpace(template))
                 {
@@ -1123,7 +1123,8 @@ namespace repomedic
         // TEMPLATE SELECTION
         // ==========================================
 
-        private static string SelectReadmeTemplate()
+
+        private static string? SelectReadmeTemplate()
         {
             while (true)
             {
@@ -1132,9 +1133,13 @@ namespace repomedic
                 for (int i = 0; i < ReadmeTemplates.Length; i++)
                     Console.WriteLine($"[{i + 1}] {ReadmeTemplates[i]}");
 
-                Console.Write("Choose template [1-3]: ");
+                Console.Write("Choose template (Enter to cancel): ");
 
                 string? input = Console.ReadLine()?.Trim();
+
+                // Allow the user to cancel by pressing Enter.
+                if (string.IsNullOrWhiteSpace(input))
+                    return null;
 
                 if (int.TryParse(input, out int choice)
                     && choice >= 1
@@ -1143,9 +1148,11 @@ namespace repomedic
                     return ReadmeTemplates[choice - 1];
                 }
 
-                WriteWarning("Invalid selection. Choose 1, 2 or 3.");
+                WriteWarning(
+                    $"Invalid selection. Choose 1-{ReadmeTemplates.Length} or press Enter to cancel.");
             }
         }
+
 
         private static string? ValidateReadmeTemplate(string? template)
         {
@@ -1253,19 +1260,41 @@ namespace repomedic
                         break;
 
                     case "2":
-                        config.ReadmeTemplate = SelectReadmeTemplate();
-                        SaveConfig();
-                        break;
+                        {
+                            string? selectedTemplate = SelectReadmeTemplate();
+
+                            if (selectedTemplate != null)
+                            {
+                                config.ReadmeTemplate = selectedTemplate;
+                                SaveConfig();
+                            }
+                            else
+                            {
+                                WriteWarning("README template selection cancelled.");
+                            }
+
+                            break;
+                        }
 
                     case "3":
-                        var service = new LicenseTemplateService();
+                        {
+                            var service = new LicenseTemplateService();
 
-                        config.LicenseType = SelectLicense(
-                            service.GetAvailableLicenses());
+                            string? selectedLicense = SelectLicense(
+                                service.GetAvailableLicenses());
 
-                        SaveConfig();
-                        break;
+                            if (selectedLicense != null)
+                            {
+                                config.LicenseType = selectedLicense;
+                                SaveConfig();
+                            }
+                            else
+                            {
+                                WriteWarning("License selection cancelled.");
+                            }
 
+                            break;
+                        }
                     case "4":
                         ChangeSearchPaths();
                         break;
