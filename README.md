@@ -9,6 +9,7 @@ RepoMedic analyzes GitHub repositories, evaluates their open-source readiness, c
 ![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
+> ⏳ Next release: v2.0.0 — next year.
 ---
 
 ## ✨ Features
